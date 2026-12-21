@@ -69,7 +69,7 @@ Copy `.env.example` to `.env` for local use, and set the same values in the host
 
 | Variable | Needed | What it does |
 | --- | --- | --- |
-| `SITE_URL` | Yes, once you know the final address | Used for canonical links, sitemap and share previews. Defaults to `https://vishnu-portfolio.pages.dev`. |
+| `SITE_URL` | Yes, once you know the final address | Used for canonical links, sitemap and share previews. Defaults to `https://vishnu-portfolio.vishnuu1690.workers.dev`. |
 | `PUBLIC_WEB3FORMS_KEY` | Optional | Sends contact-form messages to your inbox through [Web3Forms](https://web3forms.com) (free). Without it, the form opens the visitor’s email app with the message filled in. The key is designed to be public. |
 
 ## Deploy to Cloudflare (free)
