@@ -1,0 +1,105 @@
+---
+/** Discount break-even: why a deep discount with no lift in units loses money. */
+import DemoFrame from './DemoFrame.astro';
+---
+<DemoFrame
+  title="How much extra must a discount sell to pay for itself?"
+  intro="A discount only pays when it sells enough extra units to cover the margin it gives away. The analysis found 30% discounts sold no extra units at all. Set a discount and a lift to see why that was a loss."
+  note="One made-up product: ₹1,000 price, ₹750 cost, 1,000 units a month without a discount. Computed in your browser; not the project’s data."
+>
+  <div class="dd" data-discount-demo>
+    <div class="dd-ctls">
+      <div class="ctl">
+        <div class="ctl-row"><label for="dd-discount">Discount</label><span class="ctl-val" data-dd-dval aria-hidden="true">30%</span></div>
+        <input id="dd-discount" type="range" min="0" max="40" step="5" value="30" data-dd-discount />
+      </div>
+      <div class="ctl">
+        <div class="ctl-row"><label for="dd-lift">Extra units sold because of it</label><span class="ctl-val" data-dd-lval aria-hidden="true">+0%</span></div>
+        <input id="dd-lift" type="range" min="0" max="150" step="5" value="0" data-dd-lift />
+      </div>
+    </div>
+
+    <div class="dd-bars" aria-hidden="true">
+      <div class="dd-bar"><span class="dd-name">No discount</span><span class="dd-track"><i data-dd-base></i></span><span class="dd-amt" data-dd-base-amt></span></div>
+      <div class="dd-bar"><span class="dd-name">With discount</span><span class="dd-track"><i data-dd-now></i></span><span class="dd-amt" data-dd-now-amt></span></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><output for="dd-discount" data-dd-unit>–</output><span class="what">profit per unit sold</span></div>
+      <div class="stat"><output for="dd-discount dd-lift" data-dd-change>–</output><span class="what">monthly profit vs no discount</span></div>
+      <div class="stat"><output for="dd-discount" data-dd-need>–</output><span class="what">extra units needed to break even</span></div>
+    </div>
+
+    <p class="dd-verdict" role="status" aria-live="polite" data-dd-verdict></p>
+  </div>
+</DemoFrame>
+
+<style>
+  .dd { display: grid; gap: var(--s5); }
+  .dd-ctls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5) var(--s6); }
+  .dd-bars { display: grid; gap: var(--s3); }
+  .dd-bar { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 7.5rem; gap: var(--s3); align-items: center; font-size: 0.9375rem; }
+  .dd-track { position: relative; height: 28px; background: var(--surface); border-radius: var(--radius-sm); }
+  /* Zero sits a fifth of the way in, so losses have room to the left. */
+  .dd-track::before { content: ''; position: absolute; left: 20%; top: -4px; bottom: -4px; width: 1px; background: var(--ink); }
+  .dd-track i { position: absolute; top: 0; bottom: 0; left: 20%; width: 0; background: var(--accent); border-radius: var(--radius-sm); transition: width var(--dur) var(--ease), left var(--dur) var(--ease); }
+  .dd-track i.neg { background: light-dark(#b42318, #ff8f87); }
+  .dd-amt { font: 500 0.9375rem/1 var(--mono); text-align: right; }
+  .dd-verdict { font-size: 1.0625rem; font-weight: 500; padding: var(--s4) var(--s5); background: var(--surface); border-radius: var(--radius); }
+  @media (max-width: 640px) {
+    .dd-ctls { grid-template-columns: minmax(0, 1fr); }
+    .dd-bar { grid-template-columns: minmax(0, 1fr) auto; }
+    .dd-track { grid-column: 1 / -1; grid-row: 2; }
+  }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-discount-demo]');
+  if (root) {
+    const PRICE = 1000, COST = 750, UNITS = 1000;
+    const q = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const disc = q<HTMLInputElement>('[data-dd-discount]'), lift = q<HTMLInputElement>('[data-dd-lift]');
+    const inr = (n: number) => `${n < 0 ? '−' : ''}₹${Math.abs(Math.round(n)).toLocaleString('en-IN')}`;
+    const base = (PRICE - COST) * UNITS;
+
+    const bar = (i: HTMLElement, value: number) => {
+      // Scale: the no-discount profit fills 60% of the track; losses grow left from the zero line, capped at 20%.
+      const pct = (value / base) * 60;
+      const w = Math.max(-20, Math.min(80, pct));
+      i.classList.toggle('neg', w < 0);
+      i.style.left = `${w < 0 ? 20 + w : 20}%`;
+      i.style.width = `${Math.abs(w)}%`;
+    };
+
+    const update = () => {
+      const d = Number(disc.value) / 100, l = Number(lift.value) / 100;
+      const unit = PRICE * (1 - d) - COST;
+      const profit = unit * UNITS * (1 + l);
+      const margin = (PRICE - COST) / PRICE;
+      q<HTMLElement>('[data-dd-dval]').textContent = `${disc.value}%`;
+      q<HTMLElement>('[data-dd-lval]').textContent = `+${lift.value}%`;
+      disc.setAttribute('aria-valuetext', `${disc.value}% off`);
+      lift.setAttribute('aria-valuetext', `${lift.value}% more units`);
+      q<HTMLElement>('[data-dd-unit]').textContent = inr(unit);
+      const change = profit - base;
+      const changeEl = q<HTMLElement>('[data-dd-change]');
+      changeEl.textContent = `${change > 0 ? '+' : ''}${inr(change)}`;
+      changeEl.className = change < 0 ? 'bad' : change > 0 ? 'good' : '';
+      const need = d === 0 ? 0 : d < margin ? (margin / (margin - d) - 1) * 100 : Infinity;
+      q<HTMLElement>('[data-dd-need]').textContent = Number.isFinite(need) ? `+${Math.ceil(need)}%` : 'Impossible';
+      bar(q('[data-dd-base]'), base);
+      bar(q('[data-dd-now]'), profit);
+      q<HTMLElement>('[data-dd-base-amt]').textContent = inr(base);
+      q<HTMLElement>('[data-dd-now-amt]').textContent = inr(profit);
+
+      const verdict = q<HTMLElement>('[data-dd-verdict]');
+      if (d === 0) verdict.textContent = 'No discount: this is the baseline.';
+      else if (unit <= 0) verdict.textContent = `At ${disc.value}% off every unit sells at a loss, so selling more only loses more. This is what the analysis found.`;
+      else if (change >= 0) verdict.textContent = `This discount pays for itself: the extra units cover the margin given away.`;
+      else verdict.textContent = `Not yet: at ${disc.value}% off you need about ${Math.ceil(need)}% more units just to stand still.`;
+    };
+    disc.addEventListener('input', update);
+    lift.addEventListener('input', update);
+    update();
+  }
+</script>

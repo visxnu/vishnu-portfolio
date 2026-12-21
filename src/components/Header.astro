@@ -28,6 +28,11 @@ const cv = roles[view].cv;
     </nav>
 
     <div class="actions">
+      <button class="cmdk-btn" type="button" data-cmdk-open aria-haspopup="dialog" aria-keyshortcuts="Control+K" aria-label="Search, command menu">
+        <Icon name="search" size={18} />
+        <span class="cmdk-text">Search</span>
+        <kbd class="cmdk-key" data-cmdk-key aria-hidden="true">Ctrl K</kbd>
+      </button>
       <a class="btn-cv" href={cv.href} data-cv download aria-label="Download CV (PDF)">
         <Icon name="download" />
         <span class="cv-text">Download CV</span>
@@ -44,6 +49,9 @@ const cv = roles[view].cv;
       <ul>
         {links.map((l) => <li><a href={l.href} data-menu-link>{l.label}</a></li>)}
       </ul>
+      <button type="button" class="menu-search" data-cmdk-open data-menu-link aria-haspopup="dialog">
+        <Icon name="search" size={20} /> Search projects, CVs and contact
+      </button>
       <div class="menu-foot">
         <a href={`mailto:${site.email}`}>{site.email}</a>
         <a href={site.whatsapp} rel="noopener" target="_blank">WhatsApp</a>
@@ -93,6 +101,18 @@ const cv = roles[view].cv;
   .btn-cv:hover { background: var(--accent); color: var(--on-ink); }
   .btn-cv:active { transform: translateY(1px); }
 
+  .cmdk-btn {
+    display: inline-flex; align-items: center; gap: var(--s2); height: 44px; padding: 0 var(--s2) 0 var(--s3);
+    border: 1px solid var(--rule); border-radius: var(--radius); background: transparent; color: var(--muted);
+    font: 500 0.9375rem/1 var(--sans); cursor: pointer;
+    transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+  .cmdk-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .cmdk-key {
+    display: inline-grid; place-items: center; height: 24px; padding: 0 6px; border-radius: 4px;
+    border: 1px solid var(--rule); border-bottom-width: 2px; font: 500 0.6875rem/1 var(--mono); color: var(--muted);
+  }
+
   .menu-btn {
     display: none; width: 44px; height: 44px; border-radius: var(--radius);
     border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer;
@@ -108,6 +128,11 @@ const cv = roles[view].cv;
     display: block; padding: var(--s4) 0; border-bottom: 1px solid var(--rule);
     font: 500 1.75rem/1.2 var(--serif); text-decoration: none;
   }
+  .menu-search {
+    display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 52px; margin-top: var(--s5); padding: 0 var(--s4);
+    border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); color: var(--ink);
+    font: 500 1rem/1 var(--sans); text-align: left; cursor: pointer;
+  }
   .menu-foot { display: grid; gap: var(--s3); margin-top: var(--s6); color: var(--muted); }
   .menu-foot a { padding-block: var(--s2); }
 
@@ -116,9 +141,12 @@ const cv = roles[view].cv;
     .menu-btn { display: grid; }
     .bar { height: 60px; }
     .cv-text { display: none; }
+    .cmdk-text, .cmdk-key { display: none; }
+    .cmdk-btn { width: 44px; padding: 0; justify-content: center; color: var(--ink); }
     .btn-cv { width: 44px; padding: 0; justify-content: center; }
     .mark .name { font-size: 0.9375rem; }
   }
+  @media (max-width: 440px) { .cmdk-btn { display: none; } }
   @media (max-width: 380px) { .mark .name { display: none; } }
 </style>
 

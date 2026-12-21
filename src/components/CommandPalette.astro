@@ -1,0 +1,211 @@
+---
+/**
+ * Command palette (Ctrl/Cmd + K). A native <dialog> with an ARIA combobox and listbox.
+ * Every command is rendered here, so the list is complete without any fetch; the script only filters and runs them.
+ */
+import type { ComponentProps } from 'astro/types';
+import Icon from './Icon.astro';
+import { site, roles, projects, ROLES } from '../content/profile';
+
+type Action =
+  | { type: 'section'; id: string }
+  | { type: 'lens'; view: string; href: string }
+  | { type: 'go'; href: string }
+  | { type: 'download'; href: string }
+  | { type: 'copy'; value: string; done: string }
+  | { type: 'open'; href: string };
+
+interface Command { label: string; hint?: string; keywords: string; icon: ComponentProps<typeof Icon>['name']; action: Action; }
+
+const groups: { name: string; items: Command[] }[] = [
+  {
+    name: 'Go to',
+    items: [
+      { label: 'Selected work', keywords: 'projects portfolio work', icon: 'hash', action: { type: 'section', id: 'work' } },
+      { label: 'Experience', keywords: 'jobs career history internship trainer', icon: 'hash', action: { type: 'section', id: 'experience' } },
+      { label: 'Skills', keywords: 'stack tools languages tech', icon: 'hash', action: { type: 'section', id: 'skills' } },
+      { label: 'Contact', keywords: 'hire message form', icon: 'hash', action: { type: 'section', id: 'contact' } },
+    ],
+  },
+  {
+    name: 'View as',
+    items: [
+      { label: 'Overall profile', hint: '/', keywords: 'all home everything', icon: 'user', action: { type: 'lens', view: 'all', href: '/' } },
+      ...ROLES.map((r) => ({
+        label: `${roles[r].label} view`,
+        hint: `/${r}`,
+        keywords: `${r} role lens ${roles[r].title}`,
+        icon: 'user' as const,
+        action: { type: 'lens' as const, view: r, href: `/${r}` },
+      })),
+    ],
+  },
+  {
+    name: 'Case studies',
+    items: projects
+      .filter((p) => p.caseStudy)
+      .map((p) => ({
+        label: p.name,
+        hint: p.tagline,
+        keywords: `case study ${p.stack.join(' ')} ${p.roles.join(' ')}`,
+        icon: 'arrowRight' as const,
+        action: { type: 'go' as const, href: `/work/${p.slug}` },
+      })),
+  },
+  {
+    name: 'Download CV',
+    items: ROLES.map((r) => ({
+      label: `${roles[r].label} CV`,
+      hint: 'PDF',
+      keywords: `cv resume download pdf ${r}`,
+      icon: 'download' as const,
+      action: { type: 'download' as const, href: roles[r].cv.href },
+    })),
+  },
+  {
+    name: 'Contact',
+    items: [
+      { label: 'Copy email address', hint: site.email, keywords: 'email mail clipboard', icon: 'copy', action: { type: 'copy', value: site.email, done: 'Email address copied' } },
+      { label: 'Copy phone number', hint: site.phone, keywords: 'phone call mobile clipboard', icon: 'phone', action: { type: 'copy', value: site.phone, done: 'Phone number copied' } },
+      { label: 'Send an email', keywords: 'email mail compose', icon: 'mail', action: { type: 'open', href: `mailto:${site.email}` } },
+      { label: 'WhatsApp', keywords: 'chat message', icon: 'whatsapp', action: { type: 'open', href: site.whatsapp } },
+      { label: 'LinkedIn', keywords: 'profile social', icon: 'linkedin', action: { type: 'open', href: site.linkedin } },
+      { label: 'GitHub', keywords: 'code repositories source', icon: 'github', action: { type: 'open', href: site.github } },
+    ],
+  },
+];
+
+let n = 0;
+---
+<dialog class="cmdk" data-cmdk aria-labelledby="cmdk-title">
+  <div class="panel">
+    <h2 id="cmdk-title" class="sr-only">Command menu</h2>
+    <div class="search">
+      <Icon name="search" size={20} />
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="cmdk-list"
+        aria-autocomplete="list"
+        aria-label="Search commands"
+        placeholder="Search projects, CVs, contact…"
+        autocomplete="off"
+        spellcheck="false"
+        enterkeyhint="go"
+        data-cmdk-input
+      />
+      <button type="button" class="esc" data-cmdk-close aria-label="Close command menu"><kbd>Esc</kbd></button>
+    </div>
+
+    <ul class="list" id="cmdk-list" role="listbox" aria-label="Commands" data-cmdk-list>
+      {groups.map((g, gi) => (
+        <li role="presentation" class="group" data-cmdk-group>
+          <p class="group-name label" id={`cmdk-g${gi}`} aria-hidden="true">{g.name}</p>
+          <ul role="group" aria-labelledby={`cmdk-g${gi}`}>
+            {g.items.map((c) => (
+              <li
+                role="option"
+                id={`cmdk-o${n++}`}
+                aria-selected="false"
+                class="opt"
+                data-cmdk-option
+                data-search={`${c.label} ${c.hint ?? ''} ${c.keywords} ${g.name}`.toLowerCase()}
+                data-action={JSON.stringify(c.action)}
+              >
+                <Icon name={c.icon} size={18} class="opt-icon" />
+                <span class="opt-label">{c.label}</span>
+                {c.hint && <span class="opt-hint">{c.hint}</span>}
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+
+    <p class="empty" data-cmdk-empty hidden>No matches. Try “CV”, “FraudShield” or “email”.</p>
+
+    <div class="foot label" aria-hidden="true">
+      <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+      <span><kbd>Enter</kbd> select</span>
+      <span><kbd>Esc</kbd> close</span>
+    </div>
+    <p class="sr-only" role="status" aria-live="polite" data-cmdk-status></p>
+  </div>
+</dialog>
+
+<p class="cmdk-toast" role="status" aria-live="polite" data-cmdk-toast></p>
+
+<style>
+  .cmdk {
+    width: min(640px, calc(100% - 2 * var(--s4)));
+    max-width: none; max-height: none;
+    margin: 12vh auto auto; padding: 0;
+    border: 1px solid var(--ink); border-radius: var(--radius);
+    background: var(--bg); color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+  .cmdk [hidden] { display: none !important; }
+  .cmdk::backdrop { background: color-mix(in srgb, #0e1013 45%, transparent); }
+  .cmdk[open] { animation: cmdk-in 160ms var(--ease); }
+  .cmdk[open]::backdrop { animation: cmdk-fade 160ms var(--ease); }
+  @keyframes cmdk-in { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
+  @keyframes cmdk-fade { from { opacity: 0; } }
+
+  .panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(560px, 76vh); }
+
+  .search { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s3) 0 var(--s4); border-bottom: 1px solid var(--rule); color: var(--muted); }
+  .search input {
+    flex: 1; height: 56px; border: 0; background: transparent; color: var(--ink);
+    font: 400 1.0625rem/1 var(--sans); outline: none;
+  }
+  .search input::placeholder { color: var(--muted); opacity: 1; }
+  .esc { display: grid; place-items: center; min-width: 44px; height: 44px; border: 0; background: none; padding: 0; cursor: pointer; color: var(--muted); }
+
+  kbd {
+    display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px;
+    border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px;
+    font: 500 0.6875rem/1 var(--mono); color: var(--muted); background: var(--bg);
+  }
+
+  .list { list-style: none; overflow-y: auto; overscroll-behavior: contain; padding: var(--s2); scroll-padding-block: var(--s6) var(--s2); }
+  .group + .group { margin-top: var(--s2); }
+  .group ul { list-style: none; }
+  .group-name { padding: var(--s3) var(--s3) var(--s2); font-size: 0.75rem; }
+  .opt {
+    display: grid; grid-template-columns: 18px minmax(0, auto) minmax(0, 1fr); align-items: center; gap: var(--s3);
+    min-height: 44px; padding: var(--s2) var(--s3); border-radius: 6px; cursor: pointer;
+    border-left: 2px solid transparent;
+  }
+  .opt :global(.opt-icon) { color: var(--muted); }
+  .opt-label { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opt-hint { justify-self: end; color: var(--muted); font-size: 0.8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .opt[aria-selected="true"] { background: var(--surface); border-left-color: var(--accent); }
+  .opt[aria-selected="true"] :global(.opt-icon) { color: var(--accent); }
+
+  .empty { padding: var(--s6) var(--s5); color: var(--muted); text-align: center; }
+
+  .foot { display: flex; gap: var(--s5); padding: var(--s3) var(--s4); border-top: 1px solid var(--rule); font-size: 0.75rem; }
+  .foot span { display: inline-flex; align-items: center; gap: 4px; }
+
+  .cmdk-toast {
+    position: fixed; left: 50%; bottom: var(--s6); z-index: 60; translate: -50% 0;
+    padding: var(--s3) var(--s4); border-radius: var(--radius); background: var(--ink); color: var(--on-ink);
+    font-weight: 500; font-size: 0.9375rem; box-shadow: var(--shadow);
+    transition: opacity var(--dur) var(--ease), translate var(--dur) var(--ease);
+  }
+  .cmdk-toast:empty { opacity: 0; translate: -50% 8px; pointer-events: none; }
+
+  @media (max-width: 640px) {
+    .cmdk { margin-top: var(--s4); }
+    .panel { max-height: calc(100dvh - 2 * var(--s4)); }
+    .opt-hint { display: none; }
+    .opt { grid-template-columns: 18px minmax(0, 1fr); }
+  }
+  @media (pointer: coarse) { .foot { display: none; } }
+</style>
+
+<script>
+  import { initPalette } from '../scripts/palette';
+  initPalette();
+</script>

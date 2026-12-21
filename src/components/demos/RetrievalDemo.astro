@@ -1,0 +1,125 @@
+---
+/** Hybrid retrieval over a fictional six-passage handbook: BM25 + a concept stand-in for embeddings, fused with RRF. */
+import DemoFrame from './DemoFrame.astro';
+import { handbook } from '../../scripts/retrieval';
+
+const questions = ['How many vacation days do I get?', 'What is form IT-7 for?', 'Can I work remotely?', 'Is there free parking?'];
+---
+<DemoFrame
+  title="Ask a handbook, get the page, or an honest “not in here”"
+  intro="Keyword search finds exact terms like form codes. Meaning search finds the same idea in different words. Fusing the two lists covers both, and if neither finds support, the answer is a refusal."
+  note="A fictional six-passage handbook searched in your browser. The keyword ranking is real BM25 and the fusion is real Reciprocal Rank Fusion; a small synonym list stands in for Gemini embeddings, and the passage is shown instead of a generated answer."
+>
+  <div class="rd" data-retrieval-demo>
+    <form class="rd-ask" data-rd-form>
+      <div class="ctl">
+        <span class="ctl-name" id="rd-q-label">Try a question</span>
+        <div class="chips" role="group" aria-labelledby="rd-q-label">
+          {questions.map((q, i) => <button type="button" class="chip" data-rd-q={q} aria-pressed={i === 0 ? 'true' : 'false'}>{q}</button>)}
+        </div>
+      </div>
+      <div class="ctl">
+        <label for="rd-input">Or ask your own</label>
+        <div class="rd-row">
+          <input id="rd-input" type="text" maxlength="120" value={questions[0]} autocomplete="off" data-rd-input />
+          <button type="submit" class="btn-ghost">Ask</button>
+        </div>
+      </div>
+    </form>
+
+    <div class="rd-lists">
+      <section aria-labelledby="rd-kw"><h3 id="rd-kw" class="label">Keyword · BM25</h3><ol data-rd-list="keyword"></ol></section>
+      <section aria-labelledby="rd-mn"><h3 id="rd-mn" class="label">Meaning · stand-in</h3><ol data-rd-list="meaning"></ol></section>
+      <section aria-labelledby="rd-fu"><h3 id="rd-fu" class="label">Fused · RRF</h3><ol data-rd-list="fused"></ol></section>
+    </div>
+
+    <div class="rd-answer" role="status" aria-live="polite" aria-atomic="true" data-rd-answer></div>
+
+    <details class="rd-doc">
+      <summary>Read the whole handbook ({handbook.length} passages)</summary>
+      <dl>
+        {handbook.map((c) => (<div><dt>p. {c.page} · {c.title}</dt><dd>{c.text}</dd></div>))}
+      </dl>
+    </details>
+  </div>
+</DemoFrame>
+
+<style>
+  .rd { display: grid; gap: var(--s5); }
+  .rd-ask { display: grid; gap: var(--s4); }
+  .rd-row { display: flex; gap: var(--s2); }
+  .rd-row input { flex: 1; }
+  .rd-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: var(--radius); }
+  .rd-lists section { padding: var(--s4); display: grid; gap: var(--s3); align-content: start; }
+  .rd-lists section + section { border-left: 1px solid var(--rule); }
+  .rd-lists section:last-child { background: var(--surface); }
+  .rd-lists h3 { font: 500 var(--fs-label)/1.4 var(--mono); }
+  .rd-lists ol { list-style: none; display: grid; gap: var(--s2); min-height: 4.5em; }
+  .rd-lists :global(li) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); font-size: 0.9375rem; }
+  .rd-lists :global(.sc) { font: 500 0.8125rem/1.6 var(--mono); color: var(--muted); }
+  .rd-lists :global(li.top) { font-weight: 600; }
+  .rd-lists :global(.none) { color: var(--muted); font-size: 0.875rem; }
+  .rd-answer { padding: var(--s5); border-radius: var(--radius); border: 1px solid var(--ink); display: grid; gap: var(--s2); }
+  .rd-answer :global(.quote) { font: 400 1.125rem/1.5 var(--serif); }
+  .rd-answer :global(.cite) { font: 500 0.8125rem/1.4 var(--mono); color: var(--accent); }
+  .rd-answer.refuse { border-style: dashed; }
+  .rd-doc summary { cursor: pointer; font-weight: 500; min-height: 44px; display: flex; align-items: center; gap: var(--s2); list-style: none; }
+  .rd-doc summary::-webkit-details-marker { display: none; }
+  .rd-doc summary::before { content: '+'; font: 500 1rem/1 var(--mono); width: 1ch; color: var(--accent); }
+  .rd-doc[open] summary::before { content: '−'; }
+  .rd-doc dl { display: grid; gap: var(--s3); margin: var(--s2) 0 0; }
+  .rd-doc dt { font: 500 0.8125rem/1.4 var(--mono); color: var(--muted); }
+  .rd-doc dd { margin: 0; }
+  @media (max-width: 760px) {
+    .rd-lists { grid-template-columns: minmax(0, 1fr); }
+    .rd-lists section + section { border-left: 0; border-top: 1px solid var(--rule); }
+    .rd-lists ol { min-height: 0; }
+  }
+</style>
+
+<script>
+  import { ask, handbook, type Ranked } from '../../scripts/retrieval';
+
+  const root = document.querySelector<HTMLElement>('[data-retrieval-demo]');
+  if (root) {
+    const input = root.querySelector<HTMLInputElement>('[data-rd-input]')!;
+    const form = root.querySelector<HTMLFormElement>('[data-rd-form]')!;
+    const answer = root.querySelector<HTMLElement>('[data-rd-answer]')!;
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-rd-q]')];
+
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text: string) =>
+      Object.assign(document.createElement(tag), { className: cls, textContent: text });
+
+    const fill = (name: string, list: Ranked[], digits: number) => {
+      const ol = root.querySelector<HTMLOListElement>(`[data-rd-list="${name}"]`)!;
+      ol.replaceChildren();
+      if (!list.length) { ol.append(el('li', 'none', 'No match')); return; }
+      list.slice(0, 3).forEach((r, i) => {
+        const c = handbook[r.i];
+        const li = el('li', i === 0 ? 'top' : '', '');
+        li.append(el('span', '', `p. ${c.page} · ${c.title}`), el('span', 'sc', r.score.toFixed(digits)));
+        ol.append(li);
+      });
+    };
+
+    const run = () => {
+      const q = input.value.trim();
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.rdQ === q)));
+      if (!q) { answer.replaceChildren(el('p', '', 'Type a question about the handbook.')); return; }
+      const r = ask(q);
+      fill('keyword', r.keyword, 2);
+      fill('meaning', r.meaning, 2);
+      fill('fused', r.fused, 4);
+      answer.classList.toggle('refuse', !r.answer);
+      if (r.answer) {
+        answer.replaceChildren(el('p', 'label', 'Grounded on'), el('p', 'quote', r.answer.text), el('p', 'cite', `Sample staff handbook, page ${r.answer.page}`));
+      } else {
+        answer.replaceChildren(el('p', 'label', 'Refused'), el('p', 'quote', 'The handbook doesn’t say. I won’t guess.'), el('p', 'cite', 'No passage supports an answer'));
+      }
+    };
+
+    form.addEventListener('submit', (e) => { e.preventDefault(); run(); });
+    chips.forEach((c) => c.addEventListener('click', () => { input.value = c.dataset.rdQ || ''; run(); }));
+    run();
+  }
+</script>

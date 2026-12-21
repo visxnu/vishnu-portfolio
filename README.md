@@ -15,7 +15,9 @@ Case studies: `/work/shopassist`, `/work/fraudshield`, `/work/documind`, `/work/
 
 - [Astro](https://astro.build) 7, TypeScript, plain CSS with design tokens. The site is fully static: no server, no database.
 - Fonts are self-hosted (Fraunces, Geist, Geist Mono), so there are no third-party font requests.
-- JavaScript is used only for the role lens, project list toggle, mobile menu, copy button, contact form and demo wake-up. Without JavaScript every page still works.
+- JavaScript is used only for the role lens, project list toggle, mobile menu, copy button, contact form, demo wake-up, the command palette and the case-study demos. Without JavaScript every page still works (the palette button and demos are hidden).
+- **Command palette:** press Ctrl+K (⌘K on Mac) or the Search button to jump to sections, role views and case studies, download a CV or copy contact details. Commands live in `src/components/CommandPalette.astro`.
+- **Case-study demos:** each case study has a small interactive, clearly labelled illustrative demo in `src/components/demos/`. They use made-up data and run entirely in the browser.
 - Tests: Playwright browser tests and axe accessibility checks, on desktop and mobile, in light and dark mode.
 
 Tailwind was planned in the blueprint but left out: the design system is small enough that plain CSS tokens are simpler and add no dependency.

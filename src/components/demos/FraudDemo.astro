@@ -1,0 +1,157 @@
+---
+/**
+ * Threshold trade-off on made-up score distributions. Shows why FraudShield picks its threshold by business cost.
+ * Scores are on a log-odds axis so tiny false-alarm rates stay visible.
+ */
+import DemoFrame from './DemoFrame.astro';
+
+const X0 = -9, X1 = 7, W = 640, H = 176, TOP = 12, BASE = 170;
+const GENUINE = { mu: -5, sd: 1.5 };
+const FRAUD = { mu: 1.5, sd: 1.6 };
+const x = (l: number) => ((l - X0) / (X1 - X0)) * W;
+const curve = ({ mu, sd }: { mu: number; sd: number }) => {
+  const pts: string[] = [];
+  for (let i = 0; i <= 200; i++) {
+    const l = X0 + ((X1 - X0) * i) / 200;
+    const y = BASE - Math.exp(-0.5 * ((l - mu) / sd) ** 2) * (BASE - TOP);
+    pts.push(`${x(l).toFixed(1)},${y.toFixed(1)}`);
+  }
+  return `M0,${BASE} L${pts.join(' L')} L${W},${BASE} Z`;
+};
+const ticks = [0.001, 0.01, 0.1, 0.5, 0.9, 0.99].map((p) => ({ p, at: x(Math.log(p / (1 - p))) }));
+const params = JSON.stringify({ X0, X1, W, GENUINE, FRAUD });
+---
+<DemoFrame
+  title="Move the threshold, watch the trade-off"
+  intro="A fraud model gives every payment a score. Where you draw the line decides how much fraud you catch and how many genuine customers you bother. FraudShield chooses that line by cost, not by a default of 0.5."
+  note="Made-up score distributions and costs, computed in your browser. This is not FraudShield’s model; the real one catches 97.2% of fraud at a 0.1% false-alarm rate."
+>
+  <div class="fd" data-fraud-demo data-params={params}>
+    <figure class="fd-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="fd-chart-desc" preserveAspectRatio="none">
+        <desc id="fd-chart-desc">Two score distributions: genuine payments cluster at low scores, fraud at high scores. A vertical line marks the threshold; everything to its right is flagged.</desc>
+        <defs>
+          <clipPath id="fd-flagged"><rect data-fd-clip x="0" y="0" width={W} height={H} /></clipPath>
+        </defs>
+        <path class="g-area" d={curve(GENUINE)} />
+        <path class="f-area" d={curve(FRAUD)} />
+        <g clip-path="url(#fd-flagged)">
+          <path class="g-flag" d={curve(GENUINE)} />
+          <path class="f-flag" d={curve(FRAUD)} />
+        </g>
+        <line x1="0" x2={W} y1={BASE} y2={BASE} class="axis" />
+        {ticks.map((t) => <line x1={t.at} x2={t.at} y1={BASE} y2={BASE + 6} class="axis" />)}
+        <line data-fd-line x1="0" x2="0" y1="4" y2={BASE} class="thr" />
+      </svg>
+      <div class="ticks" aria-hidden="true">
+        {ticks.map((t) => <span style={`left:${((t.at / W) * 100).toFixed(2)}%`}>{t.p}</span>)}
+      </div>
+      <figcaption class="fd-legend">
+        <span><i class="sw g"></i> Genuine payments</span>
+        <span><i class="sw f"></i> Fraud</span>
+        <span><i class="sw flag"></i> Darker shade: flagged (right of the line)</span>
+        <span class="scale">Each curve scaled to its own height; score axis is log-odds.</span>
+      </figcaption>
+    </figure>
+
+    <div class="ctl">
+      <div class="ctl-row">
+        <label for="fd-threshold">Flag payments scoring above</label>
+        <span class="ctl-val" data-fd-score aria-hidden="true">0.500</span>
+      </div>
+      <input id="fd-threshold" type="range" min="-900" max="700" step="5" value="0" data-fd-range />
+    </div>
+
+    <div class="stats">
+      <div class="stat"><output for="fd-threshold" data-fd-recall>–</output><span class="what">of fraud caught</span></div>
+      <div class="stat"><output for="fd-threshold" data-fd-fpr>–</output><span class="what">genuine payments flagged per 10,000</span></div>
+      <div class="stat"><output for="fd-threshold" data-fd-cost>–</output><span class="what">cost per 100,000 payments</span></div>
+    </div>
+
+    <div class="fd-foot">
+      <button type="button" class="btn-ghost" data-fd-best>Find the lowest-cost threshold</button>
+      <p class="fd-assume">Assumes 0.2% of payments are fraud, a missed fraud costs ₹5,000 and each manual review costs ₹50.</p>
+    </div>
+  </div>
+</DemoFrame>
+
+<style>
+  .fd { display: grid; gap: var(--s5); }
+  .fd-chart { margin: 0; display: grid; gap: var(--s3); }
+  .fd-chart svg { display: block; width: 100%; height: clamp(140px, 24vw, 200px); overflow: visible; }
+  .g-area { fill: color-mix(in srgb, var(--data) 18%, transparent); stroke: var(--data); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .f-area { fill: color-mix(in srgb, var(--dev) 14%, transparent); stroke: var(--dev); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .g-flag { fill: color-mix(in srgb, var(--data) 55%, transparent); }
+  .f-flag { fill: color-mix(in srgb, var(--dev) 55%, transparent); }
+  .axis { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .fd-chart { position: relative; }
+  .ticks { position: relative; height: 18px; margin-top: calc(-1 * var(--s2)); }
+  .ticks span { position: absolute; top: 0; translate: -50% 0; font: 500 0.75rem/1 var(--mono); color: var(--muted); }
+  .thr { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+  .fd-legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); font-size: 0.8125rem; color: var(--muted); }
+  .fd-legend span { display: inline-flex; align-items: center; gap: var(--s2); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+  .sw.g { background: color-mix(in srgb, var(--data) 40%, transparent); border: 1px solid var(--data); }
+  .sw.f { background: color-mix(in srgb, var(--dev) 40%, transparent); border: 1px solid var(--dev); }
+  .sw.flag { background: linear-gradient(90deg, color-mix(in srgb, var(--data) 70%, transparent) 50%, color-mix(in srgb, var(--dev) 70%, transparent) 50%); }
+  .fd-legend .scale { flex-basis: 100%; }
+  .fd-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); }
+  .fd-assume { font-size: 0.875rem; color: var(--muted); max-width: 56ch; }
+</style>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-fraud-demo]');
+  if (root) {
+    const P = JSON.parse(root.dataset.params!) as { X0: number; X1: number; W: number; GENUINE: { mu: number; sd: number }; FRAUD: { mu: number; sd: number } };
+    const N = 100_000, FRAUD_RATE = 0.002, MISS = 5000, REVIEW = 50;
+    const range = root.querySelector<HTMLInputElement>('[data-fd-range]')!;
+    const line = root.querySelector<SVGLineElement>('[data-fd-line]')!;
+    const clip = root.querySelector<SVGRectElement>('[data-fd-clip]')!;
+    const out = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const score = out('[data-fd-score]'), recallEl = out('[data-fd-recall]'), fprEl = out('[data-fd-fpr]'), costEl = out('[data-fd-cost]');
+
+    // Normal CDF (Abramowitz & Stegun 7.1.26), accurate to about 1e-7.
+    const cdf = (z: number) => {
+      const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2);
+      const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(z * z) / 2);
+      return z >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y);
+    };
+    const above = (l: number, d: { mu: number; sd: number }) => 1 - cdf((l - d.mu) / d.sd);
+    const costAt = (l: number) => {
+      const frauds = N * FRAUD_RATE, genuine = N - frauds;
+      const caught = frauds * above(l, P.FRAUD), falseAlarms = genuine * above(l, P.GENUINE);
+      return (frauds - caught) * MISS + (caught + falseAlarms) * REVIEW;
+    };
+    const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+
+    const update = () => {
+      const l = Number(range.value) / 100;
+      const s = 1 / (1 + Math.exp(-l));
+      const xs = ((l - P.X0) / (P.X1 - P.X0)) * P.W;
+      line.setAttribute('x1', String(xs));
+      line.setAttribute('x2', String(xs));
+      clip.setAttribute('x', String(xs));
+      const recall = above(l, P.FRAUD) * 100;
+      const per10k = above(l, P.GENUINE) * 10_000;
+      const sTxt = s < 0.01 ? s.toFixed(4) : s.toFixed(3);
+      score.textContent = sTxt;
+      recallEl.textContent = `${recall.toFixed(1)}%`;
+      fprEl.textContent = per10k < 0.1 ? '< 0.1' : per10k < 10 ? per10k.toFixed(1) : Math.round(per10k).toLocaleString('en-IN');
+      costEl.textContent = inr.format(costAt(l));
+      range.setAttribute('aria-valuetext', `${sTxt}: catches ${recall.toFixed(1)}% of fraud, flags ${fprEl.textContent} genuine payments per 10,000`);
+    };
+
+    range.addEventListener('input', update);
+    root.querySelector('[data-fd-best]')!.addEventListener('click', () => {
+      let best = 0, bestCost = Infinity;
+      for (let v = Number(range.min); v <= Number(range.max); v += Number(range.step)) {
+        const c = costAt(v / 100);
+        if (c < bestCost) { bestCost = c; best = v; }
+      }
+      range.value = String(best);
+      update();
+      range.focus();
+    });
+    update();
+  }
+</script>
