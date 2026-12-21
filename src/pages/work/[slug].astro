@@ -69,10 +69,12 @@ const view = project.roles.length === 1 ? project.roles[0] : 'all';
       </ol>
     </section>
 
-    <div class="wrap prose">
-      <Content />
-      <h2>Built with</h2>
-      <ul class="stack">{project.stack.map((s) => <li>{s}</li>)}</ul>
+    <div class="wrap">
+      <div class="prose">
+        <Content />
+        <h2>Built with</h2>
+        <ul class="stack">{project.stack.map((s) => <li>{s}</li>)}</ul>
+      </div>
     </div>
 
     <nav class="wrap next" aria-label="Next case study">

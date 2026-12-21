@@ -1,0 +1,93 @@
+# Vishnu V Unnikrishnan · Portfolio
+
+A recruiter-focused portfolio that combines three CVs (AI Engineer, Data Analyst, Software Developer) into one site. A **role lens** re-tailors the page for each role, and every role has its own link to send to recruiters:
+
+| Link | Opens on |
+| --- | --- |
+| `/` | Overall profile |
+| `/ai` | AI Engineer view and CV |
+| `/data` | Data Analyst view and CV |
+| `/dev` | Software Developer view and CV |
+
+Case studies: `/work/shopassist`, `/work/fraudshield`, `/work/documind`, `/work/ecommerce-analytics`.
+
+## Tech
+
+- [Astro](https://astro.build) 7, TypeScript, plain CSS with design tokens. The site is fully static: no server, no database.
+- Fonts are self-hosted (Fraunces, Geist, Geist Mono), so there are no third-party font requests.
+- JavaScript is used only for the role lens, project list toggle, mobile menu, copy button, contact form and demo wake-up. Without JavaScript every page still works.
+- Tests: Playwright browser tests and axe accessibility checks, on desktop and mobile, in light and dark mode.
+
+Tailwind was planned in the blueprint but left out: the design system is small enough that plain CSS tokens are simpler and add no dependency.
+
+## Project structure
+
+```
+public/
+  cv/              the three CV PDFs (replace these files to update the CVs)
+  images/          photo used in structured data
+  og.png           share preview image (1200 x 630)
+  _headers         security and caching headers for Cloudflare Pages
+src/
+  assets/          profile photo (optimised to WebP at build time)
+  components/      Header, Hero, RoleLens, ProofStrip, Work, Experience, Skills, Contact, Footer, Icon, Home
+  content/
+    profile.ts     ALL site content: contact details, roles, projects, experience, skills, education
+    work/          the four case studies in Markdown
+  layouts/         BaseLayout (meta tags, Open Graph, Person structured data)
+  pages/           index, [role] (ai, data, dev), work/[slug], 404, robots.txt
+  scripts/         role lens and entrance animation
+  styles/          global.css: colours, type scale, spacing tokens
+tests/             site.spec.ts
+```
+
+## Editing content
+
+Almost everything lives in `src/content/profile.ts`:
+
+- **Visa, availability, phone, email:** the `site` object at the top. When the visa changes, update `visa` and `visaShort`.
+- **A new project:** add an entry to `projects`. `order` sets its position in each view; leave a view out to hide it there.
+- **A new case study:** add a Markdown file to `src/content/work/` with the same front matter as the others, and set `caseStudy: true` on the project.
+- **New CVs:** replace the PDFs in `public/cv/` and keep the file names.
+- Update `site.updated` so the footer date is right.
+
+## Run it locally
+
+Requires Node.js 22 or later.
+
+```bash
+npm install
+npm run dev        # http://localhost:4321
+npm run build      # type check + build to dist/
+npm run preview    # serve the built site
+npm test           # browser tests; run `npx playwright install chromium` once before the first run
+```
+
+## Environment variables
+
+Copy `.env.example` to `.env` for local use, and set the same values in the hosting dashboard.
+
+| Variable | Needed | What it does |
+| --- | --- | --- |
+| `SITE_URL` | Yes, once you know the final address | Used for canonical links, sitemap and share previews. Defaults to `https://vishnu-portfolio.pages.dev`. |
+| `PUBLIC_WEB3FORMS_KEY` | Optional | Sends contact-form messages to your inbox through [Web3Forms](https://web3forms.com) (free). Without it, the form opens the visitor’s email app with the message filled in. The key is designed to be public. |
+
+## Deploy to Cloudflare Pages (free)
+
+1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) (a free account is enough).
+2. Go to **Workers & Pages → Create → Pages → Connect to Git**, and choose `visxnu/vishnu-portfolio`.
+3. Build settings: framework preset **Astro**, build command `npm run build`, output directory `dist`.
+4. Under **Environment variables**, add `NODE_VERSION` = `22`, `SITE_URL` = your Pages address (for example `https://vishnu-portfolio.pages.dev`), and optionally `PUBLIC_WEB3FORMS_KEY`.
+5. Save and deploy. Every push to `main` redeploys; every other branch gets a preview link.
+
+If the project name `vishnu-portfolio` is taken on Cloudflare, Pages gives you a different `*.pages.dev` address: put that address in `SITE_URL` and redeploy.
+
+### Contact form setup (2 minutes)
+
+1. Go to [web3forms.com](https://web3forms.com), enter the email address that should receive messages, and copy the access key it sends you.
+2. Add it as `PUBLIC_WEB3FORMS_KEY` in Cloudflare Pages, then redeploy.
+
+## Notes
+
+- The ShopAssist and FraudShield demos run on Render’s free tier, which sleeps. The site pings both demos in the background when the project list comes into view, and tells visitors the first load can take up to a minute.
+- The E-commerce analytics and A/B test projects have no public code yet; the site says so. Add `repo` links in `profile.ts` when they are published.
