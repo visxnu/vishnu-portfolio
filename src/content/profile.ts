@@ -171,8 +171,8 @@ export const projects: Project[] = [
     order: { all: 3, ai: 3 },
     figure: { value: 'Cited', label: 'answers point to the exact PDF page, and it refuses when the answer is not there' },
     summary:
-      'Hybrid retrieval (BM25 + Gemini embeddings in Chroma, merged with Reciprocal Rank Fusion) with an evaluation harness for hit@k, MRR, accuracy and refusal rate.',
-    stack: ['Python', 'FastAPI', 'Gemini API', 'Chroma', 'NumPy', 'Docker'],
+      'Hybrid retrieval (BM25 + vector search over Gemini embeddings in a NumPy vector store, merged with Reciprocal Rank Fusion) with an evaluation harness for hit@k, MRR, accuracy and refusal rate.',
+    stack: ['Python', 'FastAPI', 'Gemini API', 'NumPy', 'Docker'],
     repo: 'https://github.com/visxnu/documind-rag-assistant',
     caseStudy: true,
   },

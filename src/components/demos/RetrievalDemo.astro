@@ -1,125 +1,504 @@
 ---
-/** Hybrid retrieval over a fictional six-passage handbook: BM25 + a concept stand-in for embeddings, fused with RRF. */
+/**
+ * DocuMind pipeline explorer: a question travels through chunking, vector search, BM25, Reciprocal Rank Fusion
+ * and the grounded prompt, over a fictional handbook. The maths is ported from the real repository (see retrieval.ts).
+ */
 import DemoFrame from './DemoFrame.astro';
-import { handbook } from '../../scripts/retrieval';
+import { DEFAULTS } from '../../scripts/retrieval';
 
-const questions = ['How many vacation days do I get?', 'What is form IT-7 for?', 'Can I work remotely?', 'Is there free parking?'];
+const questions = ['How many vacation days do I get?', 'What is form IT-7 for?', 'Can I work from abroad?', 'Can I get reimbursed for a cab?', 'Is there free parking?'];
+const sizes = [
+  { size: 160, overlap: 30, label: 'Small' },
+  { size: 260, overlap: 50, label: 'Medium' },
+  { size: 400, overlap: 80, label: 'Large' },
+];
+const stages = [
+  { id: 'chunk', name: 'Chunk', what: 'Split the PDF' },
+  { id: 'vector', name: 'Vector', what: 'Search by meaning' },
+  { id: 'keyword', name: 'Keyword', what: 'Search by words' },
+  { id: 'fuse', name: 'Fuse', what: 'Merge the ranks' },
+  { id: 'prompt', name: 'Prompt', what: 'Ground the model' },
+];
 ---
 <DemoFrame
-  title="Ask a handbook, get the page, or an honest “not in here”"
-  intro="Keyword search finds exact terms like form codes. Meaning search finds the same idea in different words. Fusing the two lists covers both, and if neither finds support, the answer is a refusal."
-  note="A fictional six-passage handbook searched in your browser. The keyword ranking is real BM25 and the fusion is real Reciprocal Rank Fusion; a small synonym list stands in for Gemini embeddings, and the passage is shown instead of a generated answer."
+  title="Follow one question through the whole pipeline"
+  intro="Pick a question, then step through what DocuMind does with it: split the document, search it two ways, fuse the rankings, and hand the model only the passages it may cite. Switch a search off or change top-k and watch the answer and the evaluation scores move."
+  note="A fictional handbook, searched in your browser. Chunking, BM25, cosine search, Reciprocal Rank Fusion and the prompt are ported from DocuMind’s code. A small concept list stands in for Gemini embeddings, and the answer is the best-matching source sentence instead of a Gemini reply."
 >
-  <div class="rd" data-retrieval-demo>
-    <form class="rd-ask" data-rd-form>
+  <div class="rp" data-retrieval-demo>
+    <form class="rp-ask" data-rp-form>
       <div class="ctl">
-        <span class="ctl-name" id="rd-q-label">Try a question</span>
-        <div class="chips" role="group" aria-labelledby="rd-q-label">
-          {questions.map((q, i) => <button type="button" class="chip" data-rd-q={q} aria-pressed={i === 0 ? 'true' : 'false'}>{q}</button>)}
+        <span class="ctl-name" id="rp-q-label">Try a question</span>
+        <div class="chips" role="group" aria-labelledby="rp-q-label">
+          {questions.map((q, i) => <button type="button" class="chip" data-rp-q={q} aria-pressed={i === 0 ? 'true' : 'false'}>{q}</button>)}
         </div>
       </div>
       <div class="ctl">
-        <label for="rd-input">Or ask your own</label>
-        <div class="rd-row">
-          <input id="rd-input" type="text" maxlength="120" value={questions[0]} autocomplete="off" data-rd-input />
+        <label for="rp-input">Or ask your own</label>
+        <div class="rp-row">
+          <input id="rp-input" type="text" maxlength="120" value={questions[0]} autocomplete="off" data-rp-input />
           <button type="submit" class="btn-ghost">Ask</button>
         </div>
       </div>
     </form>
 
-    <div class="rd-lists">
-      <section aria-labelledby="rd-kw"><h3 id="rd-kw" class="label">Keyword · BM25</h3><ol data-rd-list="keyword"></ol></section>
-      <section aria-labelledby="rd-mn"><h3 id="rd-mn" class="label">Meaning · stand-in</h3><ol data-rd-list="meaning"></ol></section>
-      <section aria-labelledby="rd-fu"><h3 id="rd-fu" class="label">Fused · RRF</h3><ol data-rd-list="fused"></ol></section>
+    <div class="rp-settings">
+      <div class="ctl">
+        <div class="ctl-row"><label for="rp-k">Top-k passages sent to the model</label><output class="ctl-val" for="rp-k" data-rp-kval>{DEFAULTS.k}</output></div>
+        <input id="rp-k" type="range" min="1" max="5" step="1" value={DEFAULTS.k} data-rp-k aria-valuetext={`${DEFAULTS.k} passages`} />
+      </div>
+      <fieldset class="ctl">
+        <legend class="ctl-name">Searches</legend>
+        <div class="toggles">
+          <label class="tog vec"><input type="checkbox" checked data-rp-use="vector" /> <span>Vector</span></label>
+          <label class="tog kw"><input type="checkbox" checked data-rp-use="keyword" /> <span>Keyword (BM25)</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="ctl">
+        <legend class="ctl-name">Chunk size</legend>
+        <div class="seg">
+          {sizes.map((s) => (
+            <label><input type="radio" name="rp-size" value={`${s.size}/${s.overlap}`} checked={s.size === DEFAULTS.size} data-rp-size /> <span>{s.label} <small>{s.size}</small></span></label>
+          ))}
+        </div>
+      </fieldset>
     </div>
 
-    <div class="rd-answer" role="status" aria-live="polite" aria-atomic="true" data-rd-answer></div>
+    <div class="rp-pipe">
+      <div class="rp-railbar">
+        <div class="rp-rail" role="tablist" aria-label="Pipeline stages" data-rp-tabs>
+          {stages.map((s, i) => (
+            <button type="button" role="tab" id={`rp-tab-${s.id}`} aria-controls={`rp-panel-${s.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? '0' : '-1'} data-rp-tab={s.id}>
+              <span class="n">{i + 1}</span>
+              <span class="nm">{s.name}</span>
+              <span class="sum" data-rp-sum={s.id}></span>
+            </button>
+          ))}
+        </div>
+        <button type="button" class="btn-ghost play" data-rp-play aria-label="Play the pipeline step by step">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg>
+          <span>Play</span>
+        </button>
+      </div>
+      {stages.map((s, i) => (
+        <section role="tabpanel" id={`rp-panel-${s.id}`} aria-labelledby={`rp-tab-${s.id}`} class="rp-panel" hidden={i !== 0} data-rp-panel={s.id} tabindex="0">
+          <p class="rp-what"><span class="label">{String(i + 1).padStart(2, '0')} · {s.what}</span> <span data-rp-lede={s.id}></span></p>
+          <div class="rp-body" data-rp-body={s.id}></div>
+        </section>
+      ))}
+    </div>
 
-    <details class="rd-doc">
-      <summary>Read the whole handbook ({handbook.length} passages)</summary>
-      <dl>
-        {handbook.map((c) => (<div><dt>p. {c.page} · {c.title}</dt><dd>{c.text}</dd></div>))}
-      </dl>
-    </details>
+    <div class="rp-answer" role="status" aria-live="polite" aria-atomic="true" data-rd-answer></div>
+
+    <section class="rp-eval" aria-labelledby="rp-eval-title">
+      <div class="rp-eval-head">
+        <h3 id="rp-eval-title">Measure it, like DocuMind’s eval harness</h3>
+        <p>Nine test questions with known pages, two of them unanswerable. The scores rerun with your settings.</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="num" data-rp-hit></span><span class="what" data-rp-hit-l>hit@k</span></div>
+        <div class="stat"><span class="num" data-rp-mrr></span><span class="what">MRR: how high the right page ranks</span></div>
+        <div class="stat"><span class="num" data-rp-ref></span><span class="what">refusal rate on unanswerable questions</span></div>
+      </div>
+      <details class="rp-evlist">
+        <summary>See every test question</summary>
+        <ol data-rp-evrows></ol>
+      </details>
+    </section>
   </div>
 </DemoFrame>
 
 <style>
-  .rd { display: grid; gap: var(--s5); }
-  .rd-ask { display: grid; gap: var(--s4); }
-  .rd-row { display: flex; gap: var(--s2); }
-  .rd-row input { flex: 1; }
-  .rd-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: var(--radius); }
-  .rd-lists section { padding: var(--s4); display: grid; gap: var(--s3); align-content: start; }
-  .rd-lists section + section { border-left: 1px solid var(--rule); }
-  .rd-lists section:last-child { background: var(--surface); }
-  .rd-lists h3 { font: 500 var(--fs-label)/1.4 var(--mono); }
-  .rd-lists ol { list-style: none; display: grid; gap: var(--s2); min-height: 4.5em; }
-  .rd-lists :global(li) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); font-size: 0.9375rem; }
-  .rd-lists :global(.sc) { font: 500 0.8125rem/1.6 var(--mono); color: var(--muted); }
-  .rd-lists :global(li.top) { font-weight: 600; }
-  .rd-lists :global(.none) { color: var(--muted); font-size: 0.875rem; }
-  .rd-answer { padding: var(--s5); border-radius: var(--radius); border: 1px solid var(--ink); display: grid; gap: var(--s2); }
-  .rd-answer :global(.quote) { font: 400 1.125rem/1.5 var(--serif); }
-  .rd-answer :global(.cite) { font: 500 0.8125rem/1.4 var(--mono); color: var(--accent); }
-  .rd-answer.refuse { border-style: dashed; }
-  .rd-doc summary { cursor: pointer; font-weight: 500; min-height: 44px; display: flex; align-items: center; gap: var(--s2); list-style: none; }
-  .rd-doc summary::-webkit-details-marker { display: none; }
-  .rd-doc summary::before { content: '+'; font: 500 1rem/1 var(--mono); width: 1ch; color: var(--accent); }
-  .rd-doc[open] summary::before { content: '−'; }
-  .rd-doc dl { display: grid; gap: var(--s3); margin: var(--s2) 0 0; }
-  .rd-doc dt { font: 500 0.8125rem/1.4 var(--mono); color: var(--muted); }
-  .rd-doc dd { margin: 0; }
+  .rp { display: grid; gap: var(--s5); --vec: var(--ai); --kw: var(--data); }
+  .rp-ask { display: grid; gap: var(--s4); }
+  .rp-row { display: flex; gap: var(--s2); }
+  .rp-row input { flex: 1; min-width: 0; }
+
+  .rp-settings { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5); padding: var(--s4) var(--s5); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+  .rp-settings fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .rp-settings legend { padding: 0; margin-bottom: var(--s2); }
+  .toggles, .seg { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .tog, .seg label {
+    position: relative; display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s3);
+    border: 1px solid var(--rule); border-radius: var(--radius); background: var(--bg); cursor: pointer; font-size: 0.9375rem;
+    transition: border-color var(--dur) var(--ease);
+  }
+  .tog:hover, .seg label:hover { border-color: var(--ink); }
+  .tog input, .seg input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .tog.vec span::before, .tog.kw span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--vec); vertical-align: 1px; }
+  .tog.kw span::before { background: var(--kw); }
+  .tog:has(input:not(:checked)) span { color: var(--muted); text-decoration: line-through; }
+  .seg small { font: 500 0.75rem/1 var(--mono); color: var(--muted); }
+  .seg label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+  .tog:has(input:focus-visible), .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .rp-pipe { border: 1px solid var(--ink); border-radius: var(--radius); overflow: hidden; }
+  .rp-railbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; border-bottom: 1px solid var(--rule); background: var(--surface); }
+  .rp-rail { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .rp-rail [role="tab"] {
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--s2); align-content: center;
+    min-height: 64px; padding: var(--s3) var(--s4); border: 0; border-right: 1px solid var(--rule); background: transparent; color: var(--muted);
+    text-align: left; cursor: pointer; font: inherit; transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+  }
+  .rp-rail [role="tab"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 300ms var(--ease); }
+  .rp-rail [role="tab"]:hover { color: var(--ink); }
+  .rp-rail [role="tab"][aria-selected="true"] { color: var(--ink); background: var(--bg); }
+  .rp-rail [role="tab"][aria-selected="true"]::after, .rp-rail [role="tab"].done::after { transform: scaleX(1); }
+  .rp-rail [role="tab"].done:not([aria-selected="true"])::after { opacity: 0.35; }
+  .rp-rail [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .rp-rail .n { grid-row: 1 / span 2; font: 500 0.75rem/1 var(--mono); width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; }
+  .rp-rail [aria-selected="true"] .n { background: var(--accent); border-color: var(--accent); color: var(--on-ink); }
+  .rp-rail .nm { font-weight: 600; font-size: 0.9375rem; line-height: 1.2; }
+  .rp-rail .sum { font: 500 0.75rem/1.4 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .play { margin: var(--s2); align-self: center; }
+  .play[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+  .rp-panel { padding: var(--s5); display: grid; gap: var(--s4); min-height: 300px; align-content: start; }
+  .rp-panel[hidden] { display: none; }
+  .rp-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .rp-panel:not([hidden]) { animation: rp-in 260ms var(--ease); }
+  @keyframes rp-in { from { opacity: 0; transform: translateY(6px); } }
+  .rp-what { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: baseline; color: var(--muted); max-width: 80ch; }
+  .rp-what .label { color: var(--ink); }
+  .rp-body { display: grid; gap: var(--s4); }
+  .rp :global(.mono) { font-family: var(--mono); }
+  .rp :global(.empty) { color: var(--muted); font-size: 0.9375rem; padding: var(--s4); border: 1px dashed var(--rule); border-radius: var(--radius); }
+
+  /* 1 · chunks */
+  .rp :global(.pages) { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s3); }
+  .rp :global(.page) { display: grid; gap: var(--s2); align-content: start; padding: var(--s3); border: 1px solid var(--rule); border-radius: var(--radius); }
+  .rp :global(.page h4) { font: 500 0.75rem/1.4 var(--mono); color: var(--muted); }
+  .rp :global(.chunk) { position: relative; padding: var(--s2) var(--s3); font-size: 0.875rem; line-height: 1.5; border-left: 3px solid var(--rule); background: var(--surface); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; transition: background var(--dur), border-color var(--dur); }
+  .rp :global(.chunk:nth-child(odd of .chunk)) { border-left-color: color-mix(in oklab, var(--muted) 45%, transparent); }
+  .rp :global(.chunk .ov) { background: color-mix(in oklab, var(--accent) 16%, transparent); border-radius: 2px; }
+  .rp :global(.chunk .id) { display: block; font: 500 0.6875rem/1.4 var(--mono); color: var(--muted); margin-bottom: 2px; }
+  .rp :global(.chunk.sent) { border-left-color: var(--accent); background: color-mix(in oklab, var(--accent) 7%, var(--bg)); }
+  .rp :global(.chunk .badge) { float: right; font: 600 0.6875rem/1 var(--mono); color: var(--on-ink); background: var(--accent); padding: 3px 5px; border-radius: var(--radius-sm); margin-left: var(--s2); }
+  .rp :global(.chunk.flash) { animation: rp-flash 1.2s var(--ease); }
+  @keyframes rp-flash { 0%, 40% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .rp :global(.legend) { display: flex; flex-wrap: wrap; gap: var(--s4); font-size: 0.8125rem; color: var(--muted); }
+  .rp :global(.legend i) { display: inline-block; width: 14px; height: 10px; vertical-align: -1px; margin-right: 6px; border-radius: 2px; }
+
+  /* 2 & 3 · ranked lists */
+  .rp :global(.qv) { display: grid; grid-template-columns: repeat(var(--dims, 8), minmax(0, 1fr)); gap: var(--s2); align-items: end; padding: var(--s3); border: 1px solid var(--rule); border-radius: var(--radius); }
+  .rp :global(.qv div) { display: grid; gap: 4px; justify-items: center; font: 500 0.6875rem/1.2 var(--mono); color: var(--muted); }
+  .rp :global(.qv b) { display: block; width: 100%; max-width: 28px; background: var(--vec); border-radius: 2px 2px 0 0; min-height: 2px; transition: height 400ms var(--ease); }
+  .rp :global(.qv .on) { color: var(--ink); }
+  .rp :global(.hits) { list-style: none; display: grid; gap: var(--s2); }
+  .rp :global(.hit) { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) minmax(80px, 30%) 4.5em; gap: var(--s3); align-items: center; font-size: 0.9375rem; padding: var(--s2) 0; border-bottom: 1px solid var(--rule); }
+  .rp :global(.hit .r) { font: 500 0.8125rem/1 var(--mono); color: var(--muted); }
+  .rp :global(.hit .t) { min-width: 0; }
+  .rp :global(.hit .t small) { display: block; color: var(--muted); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rp :global(.bar) { height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; }
+  .rp :global(.bar b) { display: block; height: 100%; border-radius: 4px; background: var(--vec); transition: width 500ms var(--ease); }
+  .rp :global(.kwl .bar b) { background: var(--kw); }
+  .rp :global(.hit .s) { font: 500 0.8125rem/1 var(--mono); text-align: right; }
+  .rp :global(.hit.in .t) { font-weight: 600; }
+  .rp :global(mark) { background: color-mix(in oklab, var(--kw) 14%, transparent); color: var(--ink); border-radius: 2px; padding: 0 1px; }
+  .rp :global(.toks) { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .rp :global(.tok) { font: 500 0.8125rem/1 var(--mono); padding: 6px 8px; border: 1px solid var(--rule); border-radius: var(--radius-sm); }
+  .rp :global(.tok small) { color: var(--muted); margin-left: 4px; }
+  .rp :global(.tok.stop) { color: var(--muted); text-decoration: line-through; border-style: dashed; }
+  .rp :global(.tok.miss) { color: var(--muted); }
+  .rp :global(.tok.hitk) { border-color: var(--kw); }
+
+  /* 4 · fusion */
+  .rp :global(.tbl) { overflow-x: auto; }
+  .rp :global(table) { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+  .rp :global(th), .rp :global(td) { padding: var(--s2) var(--s3); text-align: left; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  .rp :global(th) { font: 500 0.75rem/1.4 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .rp :global(td.num) { font-family: var(--mono); font-size: 0.875rem; }
+  .rp :global(td .math) { color: var(--muted); }
+  .rp :global(tr.in td) { background: color-mix(in oklab, var(--accent) 7%, transparent); }
+  .rp :global(tr.in td .math) { color: var(--ink); }
+  .rp :global(tr.in td:first-child) { box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+  .rp :global(tr.cut td) { border-top: 2px dashed var(--accent); }
+  .rp :global(.dot) { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+  /* 5 · prompt */
+  .rp :global(pre) { margin: 0; padding: var(--s4); border-radius: var(--radius); background: var(--surface); border: 1px solid var(--rule); font: 400 0.8125rem/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; }
+  .rp :global(pre .sys) { color: var(--muted); }
+  .rp :global(pre .src) { color: var(--accent); font-weight: 600; }
+
+  /* answer */
+  .rp-answer { display: grid; gap: var(--s2); padding: var(--s5); border-radius: var(--radius); border: 1px solid var(--ink); }
+  .rp-answer.refuse { border-style: dashed; }
+  .rp-answer :global(.quote) { font: 400 1.1875rem/1.5 var(--serif); max-width: 60ch; }
+  .rp-answer :global(.cite) {
+    display: inline-flex; align-items: center; min-height: 32px; margin-left: 4px; padding: 0 8px; vertical-align: 2px;
+    font: 600 0.8125rem/1 var(--mono); color: var(--accent); background: transparent; border: 1px solid var(--accent); border-radius: var(--radius-sm); cursor: pointer;
+  }
+  .rp-answer :global(.cite:hover) { background: var(--accent); color: var(--on-ink); }
+  .rp-answer :global(.src-line) { font: 500 0.8125rem/1.4 var(--mono); color: var(--muted); }
+
+  /* evaluation */
+  .rp-eval { display: grid; gap: var(--s4); padding-top: var(--s5); border-top: 1px solid var(--rule); }
+  .rp-eval-head { display: grid; gap: var(--s1); }
+  .rp-eval h3 { font-size: var(--fs-h3); }
+  .rp-eval-head p { color: var(--muted); font-size: 0.9375rem; }
+  .rp-evlist summary { cursor: pointer; font-weight: 500; min-height: 44px; display: flex; align-items: center; gap: var(--s2); list-style: none; }
+  .rp-evlist summary::-webkit-details-marker { display: none; }
+  .rp-evlist summary::before { content: '+'; font: 500 1rem/1 var(--mono); width: 1ch; color: var(--accent); }
+  .rp-evlist[open] summary::before { content: '−'; }
+  .rp-evlist ol { list-style: none; display: grid; gap: 0; }
+  .rp-evlist :global(li) { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--rule); font-size: 0.9375rem; }
+  .rp-evlist :global(li .why) { font: 500 0.8125rem/1.5 var(--mono); color: var(--muted); text-align: right; }
+
+  @media (max-width: 900px) {
+    .rp-settings { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .rp-settings > :first-child { grid-column: 1 / -1; }
+  }
   @media (max-width: 760px) {
-    .rd-lists { grid-template-columns: minmax(0, 1fr); }
-    .rd-lists section + section { border-left: 0; border-top: 1px solid var(--rule); }
-    .rd-lists ol { min-height: 0; }
+    .rp-railbar { grid-template-columns: minmax(0, 1fr); }
+    .rp-rail [role="tab"] { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: var(--s3) var(--s1); row-gap: 4px; min-height: 68px; }
+    .rp-rail [role="tab"]:last-child { border-right: 0; }
+    .rp-rail .n { grid-row: auto; }
+    .rp-rail .nm { font-size: 0.8125rem; }
+    .rp-rail .sum { display: none; }
+    .play { justify-self: stretch; justify-content: center; margin: 0; border-width: 1px 0 0; border-radius: 0; border-color: var(--rule); }
+    .rp-panel { padding: var(--s4); }
+    .rp :global(.qv) { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: var(--s3); }
+    .rp :global(.hit) { grid-template-columns: 1.8em minmax(0, 1fr) 4em; }
+    .rp :global(.hit .bar) { grid-column: 2 / -1; grid-row: 2; }
+  }
+  @media (max-width: 560px) {
+    .rp-settings { grid-template-columns: minmax(0, 1fr); padding: var(--s4); }
+    .rp-row { flex-direction: column; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rp-panel:not([hidden]), .rp :global(.chunk.flash) { animation: none; }
+    .rp :global(.bar b), .rp :global(.qv b), .rp-rail [role="tab"]::after { transition: none; }
   }
 </style>
 
 <script>
-  import { ask, handbook, type Ranked } from '../../scripts/retrieval';
+  import { run, evaluate, DEFAULTS, DIMS, NOT_FOUND, SOURCE, handbook, isStop, type Options, type Run } from '../../scripts/retrieval';
 
   const root = document.querySelector<HTMLElement>('[data-retrieval-demo]');
   if (root) {
-    const input = root.querySelector<HTMLInputElement>('[data-rd-input]')!;
-    const form = root.querySelector<HTMLFormElement>('[data-rd-form]')!;
-    const answer = root.querySelector<HTMLElement>('[data-rd-answer]')!;
-    const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-rd-q]')];
+    const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const $$ = <T extends Element = HTMLElement>(s: string) => [...root.querySelectorAll<T>(s)];
+    const input = $<HTMLInputElement>('[data-rp-input]');
+    const form = $<HTMLFormElement>('[data-rp-form]');
+    const chips = $$<HTMLButtonElement>('[data-rp-q]');
+    const kRange = $<HTMLInputElement>('[data-rp-k]');
+    const tabs = $$<HTMLButtonElement>('[data-rp-tab]');
+    const playBtn = $<HTMLButtonElement>('[data-rp-play]');
+    const answerEl = $('[data-rd-answer]');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text: string) =>
-      Object.assign(document.createElement(tag), { className: cls, textContent: text });
+    const opts: Options = { ...DEFAULTS };
+    let current: Run;
 
-    const fill = (name: string, list: Ranked[], digits: number) => {
-      const ol = root.querySelector<HTMLOListElement>(`[data-rd-list="${name}"]`)!;
-      ol.replaceChildren();
-      if (!list.length) { ol.append(el('li', 'none', 'No match')); return; }
-      list.slice(0, 3).forEach((r, i) => {
-        const c = handbook[r.i];
-        const li = el('li', i === 0 ? 'top' : '', '');
-        li.append(el('span', '', `p. ${c.page} · ${c.title}`), el('span', 'sc', r.score.toFixed(digits)));
-        ol.append(li);
-      });
-    };
+    /** Build an element; text always goes in through textContent, so typed questions can never inject markup. */
+    function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string | null | false)[]) {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) k === 'class' ? (n.className = v) : n.setAttribute(k, v);
+      for (const c of kids) if (c !== null && c !== false) n.append(c);
+      return n;
+    }
+    const body = (id: string) => $(`[data-rp-body="${id}"]`);
+    const lede = (id: string, t: string) => { $(`[data-rp-lede="${id}"]`).textContent = t; };
+    const sum = (id: string, t: string) => { $(`[data-rp-sum="${id}"]`).textContent = t; };
+    const label = (i: number) => { const c = current.index.chunks[i]; return `p. ${c.page} · ${c.title}`; };
+    const sentIdx = () => new Set(current.fused.slice(0, opts.k).map((f) => f.i));
 
-    const run = () => {
-      const q = input.value.trim();
-      chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.rdQ === q)));
-      if (!q) { answer.replaceChildren(el('p', '', 'Type a question about the handbook.')); return; }
-      const r = ask(q);
-      fill('keyword', r.keyword, 2);
-      fill('meaning', r.meaning, 2);
-      fill('fused', r.fused, 4);
-      answer.classList.toggle('refuse', !r.answer);
-      if (r.answer) {
-        answer.replaceChildren(el('p', 'label', 'Grounded on'), el('p', 'quote', r.answer.text), el('p', 'cite', `Sample staff handbook, page ${r.answer.page}`));
-      } else {
-        answer.replaceChildren(el('p', 'label', 'Refused'), el('p', 'quote', 'The handbook doesn’t say. I won’t guess.'), el('p', 'cite', 'No passage supports an answer'));
+    /** Wrap the question's keywords in <mark> inside a snippet. */
+    function highlighted(text: string, terms: Set<string>) {
+      const span = h('small');
+      for (const part of text.split(/(\w+)/)) {
+        span.append(terms.has(part.toLowerCase()) && !isStop(part) ? h('mark', {}, part) : part);
       }
-    };
+      return span;
+    }
 
-    form.addEventListener('submit', (e) => { e.preventDefault(); run(); });
-    chips.forEach((c) => c.addEventListener('click', () => { input.value = c.dataset.rdQ || ''; run(); }));
-    run();
+    function hitList(kind: 'vector' | 'keyword', hits: { i: number; score: number }[], terms: Set<string>) {
+      if (!hits.length) return h('p', { class: 'empty', 'data-rd-list': kind === 'vector' ? 'meaning' : 'keyword' }, kind === 'vector' ? 'No match: nothing in the handbook shares this meaning.' : 'No match: none of these words appear in the handbook.');
+      const max = Math.max(...hits.map((x) => x.score));
+      const sent = sentIdx();
+      return h('ol', { class: `hits ${kind === 'keyword' ? 'kwl' : ''}`, 'data-rd-list': kind === 'vector' ? 'meaning' : 'keyword' },
+        ...hits.map((x, r) => {
+          const bar = h('span', { class: 'bar', 'aria-hidden': 'true' }, h('b', { style: `width:${Math.max(4, (x.score / max) * 100)}%` }));
+          const snippet = current.index.chunks[x.i].text;
+          return h('li', { class: `hit ${sent.has(x.i) ? 'in' : ''}` },
+            h('span', { class: 'r' }, `#${r + 1}`),
+            h('span', { class: 't' }, label(x.i), highlighted(snippet, terms)),
+            bar,
+            h('span', { class: 's' }, x.score.toFixed(kind === 'vector' ? 3 : 2)));
+        }));
+    }
+
+    function renderChunk() {
+      const sent = current.fused.slice(0, opts.k).map((f) => f.i);
+      const chunks = current.index.chunks;
+      lede('chunk', `${handbook.length} pages become ${chunks.length} chunks of at most ${opts.size} characters, split at sentence ends, each carrying up to ${opts.overlap} characters from the one before. Every chunk keeps its page number, which is what makes page citations possible. DocuMind uses 800 and 150 on real PDFs; these pages are short, so the demo scales down.`);
+      sum('chunk', `${chunks.length} chunks`);
+      const pages = h('div', { class: 'pages' });
+      for (const p of handbook) {
+        const box = h('div', { class: 'page' }, h('h4', {}, `${SOURCE} · page ${p.page} · ${p.title}`));
+        let prev = '';
+        chunks.forEach((c, i) => {
+          if (c.page !== p.page) return;
+          let ov = 0;
+          for (let l = Math.min(prev.length, c.text.length, opts.overlap); l > 0; l--) if (c.text.startsWith(prev.slice(-l))) { ov = l; break; }
+          const n = sent.indexOf(i);
+          const el = h('div', { class: `chunk ${n >= 0 ? 'sent' : ''}`, 'data-chunk': String(i) },
+            n >= 0 ? h('span', { class: 'badge', title: 'Sent to the model as this source number' }, `[${n + 1}]`) : null,
+            h('span', { class: 'id' }, `chunk ${c.id} · ${c.text.length} chars`),
+            ov ? h('span', { class: 'ov', title: 'Overlap carried from the previous chunk' }, c.text.slice(0, ov)) : null,
+            c.text.slice(ov));
+          box.append(el);
+          prev = c.text;
+        });
+        pages.append(box);
+      }
+      body('chunk').replaceChildren(
+        h('p', { class: 'legend' }, h('span', {}, h('i', { style: 'background:color-mix(in oklab, var(--accent) 16%, transparent)' }), 'overlap from the previous chunk'), h('span', {}, h('i', { style: 'background:var(--accent)' }), 'sent to the model, with its source number')),
+        pages);
+    }
+
+    function renderVector() {
+      const on = opts.vector;
+      lede('vector', on
+        ? `The question becomes a unit vector, and every chunk is scored by cosine similarity, a single dot product, like DocuMind’s NumPy store. It keeps the best k × 4 = ${current.candidates}. Different words with the same meaning still match.`
+        : 'Vector search is switched off, so only keyword matches reach the fusion step.');
+      sum('vector', on ? `${current.dense.length} hits` : 'off');
+      if (!on) { body('vector').replaceChildren(h('p', { class: 'empty', 'data-rd-list': 'meaning' }, 'Switched off.')); return; }
+      const qv = h('div', { class: 'qv', role: 'img', 'aria-label': `Question vector: ${DIMS.map((d, i) => `${d} ${current.qvec[i].toFixed(2)}`).join(', ')}` },
+        ...DIMS.map((d, i) => h('div', { class: current.qvec[i] > 0 ? 'on' : '' }, h('b', { style: `height:${4 + current.qvec[i] * 44}px` }), d)));
+      body('vector').replaceChildren(h('p', { class: 'mono legend' }, `Question vector (stand-in embedding, ${DIMS.length} concept dimensions)`), qv, hitList('vector', current.dense, new Set()));
+    }
+
+    function renderKeyword() {
+      const on = opts.keyword;
+      lede('keyword', on
+        ? `BM25 scores chunks that contain the question’s exact words, weighting rare words higher (k1 = 1.5, b = 0.75). It catches codes and names that meaning search misses. It also keeps the best ${current.candidates}.`
+        : 'Keyword search is switched off, so exact terms like form codes can slip through.');
+      sum('keyword', on ? `${current.sparse.length} hits` : 'off');
+      if (!on) { body('keyword').replaceChildren(h('p', { class: 'empty' }, 'Switched off.')); return; }
+      const words = current.query.toLowerCase().match(/\w+/g) || [];
+      const idf = current.index.bm25.idf;
+      const toks = h('div', { class: 'toks', 'aria-label': 'Question tokens' }, ...words.map((w) =>
+        isStop(w) ? h('span', { class: 'tok stop', title: 'Stop word, ignored' }, w)
+        : idf.has(w) ? h('span', { class: 'tok hitk' }, w, h('small', {}, `idf ${idf.get(w)!.toFixed(2)}`))
+        : h('span', { class: 'tok miss', title: 'Not in any chunk' }, w, h('small', {}, 'not found'))));
+      body('keyword').replaceChildren(toks, hitList('keyword', current.sparse, new Set(words)));
+    }
+
+    function renderFuse() {
+      lede('fuse', `Reciprocal Rank Fusion adds 1 / (60 + rank) from each list. It only looks at ranks, so BM25 scores and cosine scores never need calibrating against each other. The top ${opts.k} go to the model.`);
+      sum('fuse', current.fused.length ? `top ${Math.min(opts.k, current.fused.length)} of ${current.fused.length}` : 'nothing');
+      if (!current.fused.length) { body('fuse').replaceChildren(h('p', { class: 'empty' }, 'Neither search found anything, so there is nothing to fuse and nothing to cite.')); return; }
+      const rank = (r: number | null) => (r ? `#${r}` : '–');
+      const part = (r: number | null) => (r ? `1/${60 + r}` : null);
+      const rows = current.fused.map((f, n) => {
+        const [v, k] = f.ranks;
+        const math = [part(v), part(k)].filter(Boolean).join(' + ');
+        return h('tr', { class: `${n < opts.k ? 'in' : ''} ${n === opts.k ? 'cut' : ''}` },
+          h('td', {}, n < opts.k ? `[${n + 1}] ` : '', label(f.i)),
+          h('td', { class: 'num' }, rank(v)),
+          h('td', { class: 'num' }, rank(k)),
+          h('td', { class: 'num' }, f.score.toFixed(4), ' ', h('span', { class: 'math' }, `= ${math}`)));
+      });
+      body('fuse').replaceChildren(h('div', { class: 'tbl', tabindex: '0', role: 'region', 'aria-label': 'Fusion table' }, h('table', {},
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Chunk'), h('th', { scope: 'col' }, h('span', { class: 'dot', style: 'background:var(--vec)' }), 'Vector'), h('th', { scope: 'col' }, h('span', { class: 'dot', style: 'background:var(--kw)' }), 'Keyword'), h('th', { scope: 'col' }, 'RRF score'))),
+        h('tbody', {}, ...rows))));
+    }
+
+    function renderPrompt() {
+      lede('prompt', 'Only the fused top-k reach the model, numbered so it can cite them. The rules tell it to answer from these sources alone, cite [n], and refuse word for word when they don’t hold the answer. Temperature is 0.1.');
+      sum('prompt', current.top.length ? `${current.top.length} sources` : 'no sources');
+      const pre = h('pre', { tabindex: '0', 'aria-label': 'The prompt sent to Gemini' });
+      pre.append(h('span', { class: 'sys' }, `System: Answer using ONLY the provided sources. Cite every claim like [1]. If the sources do not contain the answer, reply exactly: "${NOT_FOUND}"\n\n`));
+      if (!current.top.length) pre.append('Sources: (none)\n\nThe model is never called: with no sources, DocuMind refuses straight away.');
+      else for (const line of current.prompt.split('\n')) pre.append(/^\[\d+\]/.test(line) ? h('span', { class: 'src' }, line) : line, '\n');
+      body('prompt').replaceChildren(pre);
+    }
+
+    function renderAnswer() {
+      const a = current.answer;
+      answerEl.classList.toggle('refuse', !a);
+      if (!current.query) { answerEl.replaceChildren(h('p', {}, 'Type a question about the handbook.')); return; }
+      if (a) {
+        const cite = h('button', { type: 'button', class: 'cite', 'aria-label': `Source ${a.cite}: ${SOURCE}, page ${a.chunk.page}. Show the chunk.` }, `[${a.cite}]`);
+        cite.addEventListener('click', () => {
+          select(0, true);
+          const el = root!.querySelector<HTMLElement>(`[data-chunk="${current.index.chunks.indexOf(a.chunk)}"]`);
+          if (el) { el.scrollIntoView({ block: 'center', behavior: reduced.matches ? 'auto' : 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+        });
+        answerEl.replaceChildren(h('p', { class: 'label' }, 'Answer'), h('p', { class: 'quote' }, a.text, cite), h('p', { class: 'src-line' }, `[${a.cite}] ${SOURCE}, page ${a.chunk.page}`));
+      } else {
+        const why = current.top.length ? 'The passages found don’t support an answer, so it refuses instead of guessing' : 'No passage was found, so it refuses instead of guessing';
+        answerEl.replaceChildren(h('p', { class: 'label' }, 'Refused'), h('p', { class: 'quote' }, NOT_FOUND), h('p', { class: 'src-line' }, why));
+      }
+    }
+
+    function renderEval() {
+      const e = evaluate(opts);
+      const pct = (x: number) => `${Math.round(x * 100)}%`;
+      $('[data-rp-hit]').textContent = pct(e.hit);
+      $('[data-rp-hit-l]').textContent = `hit@${opts.k}: right page in the top ${opts.k}`;
+      $('[data-rp-mrr]').textContent = e.mrr.toFixed(2);
+      $('[data-rp-ref]').textContent = pct(e.refusal);
+      $('[data-rp-evrows]').replaceChildren(...e.rows.map((r) =>
+        h('li', {},
+          h('span', { class: r.ok ? 'good' : 'bad', 'aria-label': r.ok ? 'Pass' : 'Fail' }, r.ok ? '✓' : '✗'),
+          h('span', {}, r.item.question),
+          h('span', { class: 'why' }, r.item.page === null ? (r.refused ? 'refused, correctly' : 'answered, wrongly') : r.rank ? `p. ${r.item.page} at rank ${r.rank}` : `p. ${r.item.page} missed`))));
+    }
+
+    function render() {
+      const q = input.value.trim();
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.rpQ === q)));
+      current = run(q, opts);
+      renderChunk(); renderVector(); renderKeyword(); renderFuse(); renderPrompt(); renderAnswer();
+    }
+
+    /* tabs */
+    function select(i: number, focus = false) {
+      tabs.forEach((t, j) => {
+        const on = i === j;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        t.classList.toggle('done', j < i);
+        $(`[data-rp-panel="${t.dataset.rpTab}"]`).hidden = !on;
+      });
+      if (focus) tabs[i].focus();
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => { stop(); select(i); });
+      t.addEventListener('keydown', (e) => {
+        const to = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+        if (to < 0) return;
+        e.preventDefault(); stop(); select(to, true);
+      });
+    });
+
+    /* play: walk the stages in order */
+    let timer = 0;
+    function stop() { clearTimeout(timer); timer = 0; playBtn.setAttribute('aria-pressed', 'false'); playBtn.querySelector('span')!.textContent = 'Play'; }
+    function play(i = 0) {
+      select(i);
+      playBtn.setAttribute('aria-pressed', 'true');
+      playBtn.querySelector('span')!.textContent = 'Stop';
+      if (i < tabs.length - 1) timer = window.setTimeout(() => play(i + 1), reduced.matches ? 2200 : 1600);
+      else timer = window.setTimeout(stop, 400);
+    }
+    playBtn.addEventListener('click', () => (timer ? stop() : play()));
+
+    /* inputs */
+    const ask = () => { render(); renderEval(); };
+    form.addEventListener('submit', (e) => { e.preventDefault(); stop(); render(); });
+    chips.forEach((c) => c.addEventListener('click', () => { input.value = c.dataset.rpQ || ''; stop(); render(); }));
+    kRange.addEventListener('input', () => {
+      opts.k = Number(kRange.value);
+      $('[data-rp-kval]').textContent = kRange.value;
+      kRange.setAttribute('aria-valuetext', `${kRange.value} passage${kRange.value === '1' ? '' : 's'}`);
+      ask();
+    });
+    $$<HTMLInputElement>('[data-rp-use]').forEach((b) => b.addEventListener('change', () => { opts[b.dataset.rpUse as 'vector' | 'keyword'] = b.checked; ask(); }));
+    $$<HTMLInputElement>('[data-rp-size]').forEach((r) => r.addEventListener('change', () => { const [s, o] = r.value.split('/').map(Number); opts.size = s; opts.overlap = o; ask(); }));
+
+    ask();
   }
 </script>

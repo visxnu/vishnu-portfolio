@@ -7,7 +7,7 @@ pipeline:
   - step: "PDF upload"
     detail: "Split into chunks that keep their page numbers"
   - step: "Hybrid retrieval"
-    detail: "BM25 keyword search plus Gemini embeddings in Chroma"
+    detail: "BM25 keyword search plus vector search over Gemini embeddings (NumPy)"
   - step: "Rank fusion"
     detail: "Reciprocal Rank Fusion merges both result lists"
   - step: "Grounded answer"
@@ -29,7 +29,7 @@ Document chatbots are easy to build and hard to trust. They answer confidently f
 
 DocuMind answers questions over PDF documents and cites the page each answer comes from. When the document does not contain the answer, it says so instead of guessing.
 
-Retrieval is hybrid. BM25 finds exact terms such as names and codes; Gemini embeddings stored in Chroma find passages with the same meaning in different words. Reciprocal Rank Fusion merges the two lists so each method covers the other's blind spots. The service is built with FastAPI and packaged with Docker.
+Retrieval is hybrid. BM25 finds exact terms such as names and codes; vector search over Gemini embeddings finds passages with the same meaning in different words. The vector store is a small one I wrote in NumPy: normalised vectors, so cosine similarity is a single dot product. Reciprocal Rank Fusion merges the two lists so each method covers the other's blind spots. The service is built with FastAPI and packaged with Docker.
 
 ## How I measure it
 
