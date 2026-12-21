@@ -1,0 +1,273 @@
+---
+/**
+ * Live GitHub activity: contribution graph and recently pushed public repositories.
+ * Data is fetched at build time (src/lib/github.ts). If that failed, or the snapshot is more
+ * than a day old, src/scripts/github.ts fetches public repositories in the browser.
+ * Without JavaScript the section still shows the build snapshot and a link to the profile.
+ */
+import Icon from './Icon.astro';
+import { site, projects } from '../content/profile';
+import { getActivity, summarise, type Repo } from '../lib/github';
+
+const login = site.github.replace(/\/+$/, '').split('/').pop()!;
+const data = await getActivity(login);
+const cal = data?.calendar ?? null;
+const stats = cal ? summarise(cal) : null;
+const repos = data?.repos ?? [];
+
+// A repository that has a case study on this site links to it.
+const caseStudyFor = (url: string) =>
+  projects.find((p) => p.caseStudy && p.repo && p.repo.toLowerCase() === url.toLowerCase())?.slug;
+
+const fmtDay = (iso: string) =>
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const fmtMonth = (ym: string) =>
+  new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const n = (v: number) => v.toLocaleString('en-GB');
+
+// Contribution graph geometry (SVG units).
+const CELL = 11, GAP = 3, STEP = CELL + GAP, LEFT = 28, TOP = 18;
+const weeks = cal?.weeks ?? [];
+const width = LEFT + weeks.length * STEP;
+const height = TOP + 7 * STEP;
+const months: { x: number; label: string }[] = [];
+weeks.forEach((w, i) => {
+  const first = w.find((d) => d.date.endsWith('-01') || (i === 0 && d === w[0]));
+  if (!first) return;
+  const label = new Date(`${first.date}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  const x = LEFT + i * STEP;
+  // Skip a label that would collide with the previous one (a partial first month).
+  if (months.length && x - months[months.length - 1].x < STEP * 3) months.pop();
+  months.push({ x, label });
+});
+const dow = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+
+const lang: Record<string, string> = {
+  Python: '#3572A5', 'Jupyter Notebook': '#DA5B0B', JavaScript: '#f1e05a', TypeScript: '#3178c6', HTML: '#e34c26',
+  CSS: '#663399', Java: '#b07219', Astro: '#ff5a03', Shell: '#89e051', Dockerfile: '#384d54', SQL: '#e38c00',
+};
+const langs = [...new Set(repos.map((r) => r.language).filter(Boolean))] as string[];
+
+const snapshot = {
+  login,
+  fetchedAt: data?.fetchedAt ?? null,
+  hasRepos: repos.length > 0,
+  caseStudies: Object.fromEntries(projects.filter((p) => p.caseStudy && p.repo).map((p) => [p.repo!.toLowerCase(), p.slug])),
+  colors: lang,
+};
+const meta = (r: Repo) => ({ r, slug: caseStudyFor(r.url) });
+---
+<section class="section gh" id="github" aria-labelledby="gh-title" data-gh>
+  <script type="application/json" data-gh-snapshot set:html={JSON.stringify(snapshot)} />
+  <div class="wrap">
+    <div class="section-head" data-reveal>
+      <p class="label">Open source <span class="dev-note">· most relevant to the Software Developer role</span></p>
+      <h2 id="gh-title">Live from GitHub</h2>
+      <p>
+        What I have been building lately, pulled straight from{' '}
+        <a href={site.github} target="_blank" rel="noopener">github.com/{login}<span class="sr-only"> (opens in a new tab)</span></a>.
+      </p>
+    </div>
+
+    {cal && stats && (
+      <div class="activity" data-reveal>
+        <dl class="stats">
+          <div><dt>Contributions in the last year</dt><dd>{n(cal.total)}</dd></div>
+          <div><dt>Days with activity</dt><dd>{n(stats.active)}</dd></div>
+          <div><dt>Longest streak</dt><dd>{n(stats.longest)}<span class="unit"> {stats.longest === 1 ? 'day' : 'days'}</span></dd></div>
+          {data?.publicRepos != null && <div><dt>Public repositories</dt><dd>{n(data.publicRepos)}</dd></div>}
+        </dl>
+
+        <figure class="graph">
+          <div class="scroller" tabindex="0" role="group" aria-label="Contribution graph, scrolls sideways" data-gh-scroller>
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              width={width}
+              height={height}
+              role="img"
+              aria-labelledby="gh-graph-desc"
+              data-gh-graph
+            >
+              {months.map((m) => <text x={m.x} y="10" class="axis">{m.label}</text>)}
+              <text x="0" y={TOP + 1 * STEP + 9} class="axis">Mon</text>
+              <text x="0" y={TOP + 3 * STEP + 9} class="axis">Wed</text>
+              <text x="0" y={TOP + 5 * STEP + 9} class="axis">Fri</text>
+              {weeks.map((w, i) =>
+                w.map((d) => (
+                  <rect
+                    x={LEFT + i * STEP}
+                    y={TOP + dow(d.date) * STEP}
+                    width={CELL}
+                    height={CELL}
+                    rx="2"
+                    class={`l${d.level}`}
+                    data-d={d.date}
+                    data-c={d.count}
+                  />
+                )),
+              )}
+            </svg>
+          </div>
+          <figcaption>
+            <span class="hover" aria-hidden="true" data-gh-hover></span>
+            <span id="gh-graph-desc">
+              {n(cal.total)} contributions from {fmtDay(weeks[0][0].date)} to {fmtDay(weeks.at(-1)!.at(-1)!.date)}
+              {stats.busiest && <>, busiest in {fmtMonth(stats.busiest.month)} with {n(stats.busiest.count)}</>}.
+            </span>
+            <span class="legend" aria-hidden="true">
+              Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+    )}
+
+    <div class="repos-head">
+      <h3>Recently updated repositories</h3>
+      {langs.length > 0 && <p class="langs">Mostly {langs.slice(0, 3).join(', ')}</p>}
+    </div>
+
+    <ol class="repos" data-gh-repos>
+      {repos.map((x) => {
+        const { r, slug } = meta(x);
+        return (
+          <li class="repo">
+            <h4><a href={r.url} target="_blank" rel="noopener">{r.name}<span class="sr-only"> on GitHub (opens in a new tab)</span></a></h4>
+            {r.description && <p class="desc">{r.description}</p>}
+            <p class="meta">
+              {r.language && <span><i class="dot" style={`--c:${lang[r.language] ?? 'var(--muted)'}`}></i>{r.language}</span>}
+              {r.stars > 0 && <span aria-label={`${r.stars} stars`}>★ {r.stars}</span>}
+              <span>Updated <time datetime={r.pushedAt} data-gh-ago>{fmtDay(r.pushedAt)}</time></span>
+              {slug && <a class="cs" href={`/work/${slug}`}>Case study <Icon name="arrowRight" size={14} /></a>}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
+
+    <template data-gh-row>
+      <li class="repo">
+        <h4><a target="_blank" rel="noopener"><span data-f="name"></span><span class="sr-only"> on GitHub (opens in a new tab)</span></a></h4>
+        <p class="desc" data-f="desc"></p>
+        <p class="meta">
+          <span data-f="lang"><i class="dot"></i><span></span></span>
+          <span data-f="stars"></span>
+          <span>Updated <time data-gh-ago></time></span>
+          <a class="cs" data-f="cs">Case study <Icon name="arrowRight" size={14} /></a>
+        </p>
+      </li>
+    </template>
+
+    <p class="status" role="status" aria-live="polite" data-gh-status>
+      {repos.length === 0 && 'Loading recent repositories from GitHub…'}
+    </p>
+
+    <p class="foot">
+      <a class="all" href={site.github} target="_blank" rel="noopener">
+        <Icon name="github" size={18} /> All repositories on GitHub <Icon name="arrowUpRight" size={16} />
+        <span class="sr-only">(opens in a new tab)</span>
+      </a>
+      {data?.fetchedAt && (
+        <span class="when">Snapshot from <time datetime={data.fetchedAt} data-gh-fetched>{fmtDay(data.fetchedAt)}</time></span>
+      )}
+    </p>
+  </div>
+</section>
+
+<style>
+  .label .dev-note { display: none; }
+  :global(:root[data-role='dev']) .label .dev-note { display: inline; color: var(--accent); }
+
+  .activity {
+    display: grid; gap: var(--s6);
+    border-top: 1px solid var(--ink); padding-top: var(--s6); margin-bottom: var(--s8);
+  }
+  .stats { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s5); }
+  .stats div + div { border-left: 1px solid var(--rule); padding-left: var(--s5); }
+  .stats div { display: grid; gap: var(--s1); }
+  .stats dt { color: var(--muted); font-size: 0.875rem; line-height: 1.4; }
+  .stats dd {
+    margin: 0; font: 500 clamp(1.75rem, 1.4rem + 1.2vw, 2.5rem)/1 var(--mono); letter-spacing: -0.04em;
+    color: var(--accent); font-variant-numeric: tabular-nums;
+  }
+  .stats .unit { font-size: 0.45em; letter-spacing: 0; color: var(--muted); }
+
+  .graph { margin: 0; display: grid; gap: var(--s4); }
+  .scroller { overflow-x: auto; scrollbar-width: thin; border-radius: var(--radius-sm); }
+  .scroller:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  svg { display: block; width: 100%; height: auto; min-width: 680px; }
+  .axis { font: 500 9px var(--mono); fill: var(--muted); }
+  rect { stroke: color-mix(in srgb, var(--ink) 6%, transparent); stroke-width: 1; transition: opacity var(--dur) var(--ease); }
+  .l0 { fill: var(--surface); background: var(--surface); }
+  .l1 { fill: color-mix(in srgb, var(--accent) 28%, var(--surface)); background: color-mix(in srgb, var(--accent) 28%, var(--surface)); }
+  .l2 { fill: color-mix(in srgb, var(--accent) 52%, var(--surface)); background: color-mix(in srgb, var(--accent) 52%, var(--surface)); }
+  .l3 { fill: color-mix(in srgb, var(--accent) 76%, var(--surface)); background: color-mix(in srgb, var(--accent) 76%, var(--surface)); }
+  .l4 { fill: var(--accent); background: var(--accent); }
+  svg:hover rect:not(:hover) { opacity: 0.55; }
+  rect:hover { stroke: var(--ink); }
+
+  figcaption {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s5);
+    color: var(--muted); font-size: 0.875rem; line-height: 1.5;
+  }
+  #gh-graph-desc { flex: 1 1 22rem; }
+  .hover { font-family: var(--mono); color: var(--ink); min-height: 1.5em; }
+  .hover:empty { display: none; }
+  .hover:not(:empty) ~ #gh-graph-desc { display: none; }
+  .legend { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 0.75rem; }
+  .legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+  .legend i:first-child { margin-left: 4px; }
+  .legend i:last-child { margin-right: 4px; }
+
+  .repos-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
+  .repos-head h3 { font-size: 1rem; }
+  .langs { color: var(--muted); font-size: 0.875rem; }
+
+  .repos {
+    list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--ink); column-gap: var(--s7);
+  }
+  .repo { display: grid; gap: var(--s2); align-content: start; padding-block: var(--s5); border-bottom: 1px solid var(--rule); }
+  /* The full list shows in the overall and developer views; other views keep it short. */
+  :global(:root[data-role='ai']) .repo:nth-child(n + 5),
+  :global(:root[data-role='data']) .repo:nth-child(n + 5) { display: none; }
+
+  h4 { margin: 0; font: 600 1rem/1.3 var(--mono); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  h4 a { color: var(--ink); text-decoration: none; background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 1px no-repeat; transition: background-size var(--dur) var(--ease); }
+  h4 a:hover { background-size: 100% 1px; color: var(--accent); }
+  .desc { color: var(--muted); font-size: 0.9375rem; line-height: 1.5; }
+  .desc:empty { display: none; }
+  .meta { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: 0.8125rem; color: var(--muted); align-items: center; }
+  .meta > span:empty, .meta [hidden] { display: none; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--muted)); margin-right: 6px; vertical-align: 0; }
+  .cs { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-weight: 500; text-decoration: none; }
+  .cs:hover { text-decoration: underline; }
+
+  .status { color: var(--muted); font-size: 0.9375rem; }
+  .status:empty { display: none; }
+  .status { padding-top: var(--s4); }
+
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); margin-top: var(--s6); }
+  .all {
+    display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s4);
+    border: 1px solid var(--ink); border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; font-weight: 500;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+  .all:hover { background: var(--ink); color: var(--on-ink); }
+  .when { color: var(--muted); font-size: 0.8125rem; font-family: var(--mono); }
+
+  @media (max-width: 900px) {
+    .activity { gap: var(--s5); }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stats div:nth-child(odd) { border-left: 0; padding-left: 0; }
+    .repos { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    rect, h4 a, .all { transition: none; }
+  }
+</style>
+
+<script>
+  import { initGitHub } from '../scripts/github';
+  initGitHub();
+</script>

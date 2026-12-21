@@ -13,6 +13,7 @@ function trackErrors(page: Page) {
 // Keep tests off the real demo hosts.
 test.beforeEach(async ({ page }) => {
   await page.route(/onrender\.com/, (r) => r.fulfill({ status: 204, body: '' }));
+  await page.route(/api\.github\.com/, (r) => r.fulfill({ json: [] }));
 });
 
 for (const path of pages) {
