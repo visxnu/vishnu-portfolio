@@ -1,0 +1,21 @@
+name: Daily rebuild
+
+# Rebuilds the site once a day so the GitHub activity section stays current.
+# Needs a Cloudflare deploy hook URL in the CF_DEPLOY_HOOK_URL repository secret; without it this does nothing.
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Cloudflare build
+        env:
+          HOOK: ${{ secrets.CF_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "CF_DEPLOY_HOOK_URL not set; skipping."; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null && echo "Rebuild requested."

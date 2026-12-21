@@ -17,7 +17,7 @@ export default defineConfig({
   ],
   webServer: {
     // A dummy form key so the real submit path is exercised; tests intercept the request.
-    command: 'PUBLIC_WEB3FORMS_KEY=test-key npx astro build && npx astro preview --port 4322 --ignore-lock',
+    command: 'PUBLIC_WEB3FORMS_KEY=test-key GITHUB_FIXTURE=tests/fixtures/github.json npx astro build && npx astro preview --port 4322 --ignore-lock',
     url: 'http://localhost:4322',
     reuseExistingServer: false,
     timeout: 120_000,
