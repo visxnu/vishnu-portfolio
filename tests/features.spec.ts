@@ -191,14 +191,65 @@ test.describe('case study demos', () => {
 
     await page.getByRole('button', { name: 'What is form IT-7 for?' }).click();
     await expect(answer).toContainText('page 5');
+    await page.getByRole('tab', { name: /Vector/ }).click();
     await expect(page.locator('[data-rd-list="meaning"]')).toContainText('No match');
 
     await page.getByRole('button', { name: 'Is there free parking?' }).click();
     await expect(answer).toContainText('Refused');
+    await expect(answer).toContainText('couldn’t find this');
 
-    await page.fill('#rd-input', 'Can I get reimbursed for a taxi?');
+    await page.fill('#rp-input', 'Can I get reimbursed for a taxi?');
     await page.keyboard.press('Enter');
     await expect(answer).toContainText('page 4');
+  });
+
+  test('DocuMind: the pipeline stages are keyboard tabs and show the fusion maths', async ({ page }) => {
+    await page.goto('/work/documind');
+    const chunkTab = page.getByRole('tab', { name: /Chunk/ });
+    await expect(chunkTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-rp-panel="chunk"] .chunk.sent').first()).toBeVisible();
+
+    await chunkTab.focus();
+    await page.keyboard.press('End');
+    await expect(page.getByRole('tab', { name: /Prompt/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-rp-panel="prompt"] pre')).toContainText('[1] (source: staff-handbook.pdf, page 2)');
+
+    await page.keyboard.press('ArrowLeft');
+    const fuse = page.locator('[data-rp-panel="fuse"]');
+    await expect(fuse).toBeVisible();
+    await expect(fuse.locator('tbody tr.in')).toHaveCount(3);
+    await expect(fuse).toContainText('1/61');
+
+    // Clicking a citation jumps back to the chunk it came from.
+    await page.locator('[data-rd-answer] .cite').click();
+    await expect(chunkTab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('DocuMind: switching a search off changes what is found, and the eval scores follow', async ({ page }) => {
+    await page.goto('/work/documind');
+    const answer = page.locator('[data-rd-answer]');
+    await expect(page.locator('[data-rp-hit]')).toHaveText('100%');
+    await expect(page.locator('[data-rp-ref]')).toHaveText('100%');
+
+    await page.getByRole('button', { name: 'What is form IT-7 for?' }).click();
+    await page.getByRole('checkbox', { name: 'Keyword (BM25)' }).uncheck();
+    await expect(answer).toContainText('Refused');
+    await expect(page.locator('[data-rp-hit]')).not.toHaveText('100%');
+    await page.getByRole('checkbox', { name: 'Keyword (BM25)' }).check();
+    await expect(answer).toContainText('page 5');
+
+    await page.getByRole('button', { name: 'Can I work from abroad?' }).click();
+    await page.getByRole('checkbox', { name: 'Vector' }).uncheck();
+    await expect(answer).not.toContainText('another country');
+    await page.getByRole('checkbox', { name: 'Vector' }).check();
+    await expect(answer).toContainText('another country');
+
+    await page.locator('[data-rp-k]').fill('1');
+    await expect(page.locator('[data-rp-hit-l]')).toContainText('hit@1');
+    await expect(page.locator('[data-rp-panel="fuse"] tbody tr.in')).toHaveCount(1);
+
+    await page.getByRole('radio', { name: /Small/ }).check();
+    await expect(page.locator('[data-rp-sum="chunk"]')).toHaveText('15 chunks');
   });
 
   test('E-commerce: a 30% discount can never break even, a 10% one can', async ({ page }) => {
