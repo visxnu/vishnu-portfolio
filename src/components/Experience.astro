@@ -1,0 +1,74 @@
+---
+import { experience, education, type View } from '../content/profile';
+const views: View[] = ['all', 'ai', 'data', 'dev'];
+---
+<section class="section" id="experience" aria-labelledby="exp-title">
+  <div class="wrap">
+    <div class="section-head" data-reveal>
+      <p class="label">Experience</p>
+      <h2 id="exp-title">Where I have worked</h2>
+      <p>About two years in industry: building product features, and training and mentoring hundreds of engineers and analysts.</p>
+    </div>
+
+    <ol class="timeline">
+      {experience.map((job) => (
+        <li class="job">
+          <p class="dates label"><time>{job.start}</time> – <time>{job.end}</time></p>
+          <div class="detail">
+            <h3>{job.role}</h3>
+            <p class="org">{job.company} · {job.place}</p>
+            {views.map((v) => {
+              const b = job.bullets[v] ?? job.bullets.all ?? [];
+              return (
+                <ul class="points" data-for={v}>
+                  {b.map((t) => <li>{t}</li>)}
+                </ul>
+              );
+            })}
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <div class="edu" id="education">
+      <h3 class="edu-title">Education</h3>
+      <ul>
+        {education.map((e) => (
+          <li>
+            <p class="dates label">{e.dates}</p>
+            <div>
+              <p class="edu-name">{e.name}</p>
+              <p class="org">{e.school}</p>
+              <p class="note">{e.note}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  .timeline { list-style: none; border-top: 1px solid var(--ink); }
+  .job, .edu li {
+    display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: var(--s6);
+    padding-block: var(--s6); border-bottom: 1px solid var(--rule);
+  }
+  .dates { color: var(--ink); padding-top: 4px; }
+  .org { color: var(--muted); margin-top: var(--s1); }
+  .points { list-style: none; display: grid; gap: var(--s3); margin-top: var(--s4); max-width: 68ch; }
+  .points li { position: relative; padding-left: var(--s5); }
+  .points li::before {
+    content: ''; position: absolute; left: 0; top: 0.75em; width: 10px; height: 1px; background: var(--accent);
+  }
+
+  .edu { margin-top: var(--s8); }
+  .edu-title { font: 500 var(--fs-h3)/1.2 var(--serif); margin-bottom: var(--s4); }
+  .edu ul { list-style: none; border-top: 1px solid var(--ink); }
+  .edu-name { font-weight: 600; }
+  .note { color: var(--muted); font-size: 0.9375rem; margin-top: var(--s2); }
+
+  @media (max-width: 720px) {
+    .job, .edu li { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+  }
+</style>

@@ -1,0 +1,57 @@
+---
+import { roles, type View } from '../content/profile';
+
+interface Props { view: View; }
+const { view } = Astro.props;
+const items = Object.values(roles).map((r) => ({
+  id: r.id,
+  label: r.label,
+  href: r.id === 'all' ? '/' : `/${r.id}`,
+}));
+---
+<nav class="lens" aria-label="View this portfolio as">
+  <p class="label" id="lens-label">View as</p>
+  <ul class="track" aria-labelledby="lens-label">
+    {items.map((i) => (
+      <li>
+        <a href={i.href} data-lens={i.id} data-tone={i.id} aria-current={i.id === view ? 'page' : undefined}>
+          {i.label}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  .lens { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); margin-top: var(--s4); width: 100%; }
+  .track {
+    list-style: none; display: inline-flex; gap: 2px; padding: 3px; width: max-content; max-width: 100%;
+    border: 1px solid var(--rule); border-radius: 999px; background: var(--surface);
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .track::-webkit-scrollbar { display: none; }
+  li { flex: none; }
+  a {
+    display: flex; align-items: center; min-height: 40px; padding-inline: var(--s4);
+    border-radius: 999px; white-space: nowrap; text-decoration: none;
+    font-weight: 500; font-size: 0.9375rem; color: var(--muted);
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  }
+  a:hover { color: var(--ink); }
+  a[aria-current='page'] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08), inset 0 0 0 1px var(--rule); }
+  a[data-tone='ai'][aria-current='page'] { color: var(--ai); }
+  a[data-tone='data'][aria-current='page'] { color: var(--data); }
+  a[data-tone='dev'][aria-current='page'] { color: var(--dev); }
+  a::before {
+    content: ''; width: 8px; height: 8px; border-radius: 50%; margin-right: var(--s2);
+    background: var(--ink); opacity: .35;
+  }
+  a[data-tone='ai']::before { background: var(--ai); opacity: 1; }
+  a[data-tone='data']::before { background: var(--data); opacity: 1; }
+  a[data-tone='dev']::before { background: var(--dev); opacity: 1; }
+</style>
+
+<script>
+  import { initLens } from '../scripts/lens';
+  initLens();
+</script>

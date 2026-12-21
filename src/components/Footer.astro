@@ -1,0 +1,48 @@
+---
+import Icon from './Icon.astro';
+import { site, roles } from '../content/profile';
+const cvs = (['ai', 'data', 'dev'] as const).map((r) => ({ ...roles[r].cv, role: roles[r].label }));
+const updated = new Date(site.updated + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+---
+<footer class="site-footer">
+  <div class="wrap grid">
+    <div class="who">
+      <p class="name">{site.name}</p>
+      <p class="muted">{site.location} · {site.availability}</p>
+    </div>
+
+    <nav aria-label="CV downloads">
+      <p class="label">CVs</p>
+      <ul>
+        {cvs.map((c) => <li><a href={c.href} download>{c.role} CV (PDF)</a></li>)}
+      </ul>
+    </nav>
+
+    <nav aria-label="Profiles">
+      <p class="label">Elsewhere</p>
+      <ul>
+        <li><a href={`mailto:${site.email}`}>Email</a></li>
+        <li><a href={site.linkedin} target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href={site.github} target="_blank" rel="noopener">GitHub</a></li>
+        <li><a href={site.whatsapp} target="_blank" rel="noopener">WhatsApp</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="wrap base">
+    <p class="muted">© {new Date().getFullYear()} {site.name}. Last updated {updated}.</p>
+    <a class="top" href="#main">Back to top <Icon name="arrowUp" size={16} /></a>
+  </div>
+</footer>
+
+<style>
+  .site-footer { border-top: 1px solid var(--ink); padding-block: var(--s8) var(--s6); background: var(--surface); }
+  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); }
+  .name { font: 500 1.5rem/1.2 var(--serif); }
+  .muted { color: var(--muted); font-size: 0.9375rem; margin-top: var(--s1); }
+  nav ul { list-style: none; display: grid; gap: var(--s1); margin-top: var(--s3); }
+  nav a { display: inline-block; padding-block: 6px; text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  .base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s3); margin-top: var(--s8); padding-top: var(--s5); border-top: 1px solid var(--rule); }
+  .top { display: inline-flex; align-items: center; gap: var(--s1); font-size: 0.9375rem; min-height: 32px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .who { grid-column: 1 / -1; } }
+</style>

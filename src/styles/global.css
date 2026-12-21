@@ -1,0 +1,134 @@
+/* Design tokens: "Measured" direction. See README for the reasoning. */
+@import "@fontsource-variable/fraunces/index.css";
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource-variable/geist-mono/index.css";
+
+:root {
+  color-scheme: light dark;
+
+  /* Colour */
+  --bg: light-dark(#ffffff, #0e1013);
+  --surface: light-dark(#f3f4f1, #171a1f);
+  --ink: light-dark(#14161a, #ecedea);
+  --muted: light-dark(#575c66, #a0a6ae);
+  --rule: light-dark(#dee0db, #2a2e35);
+  --ai: light-dark(#1d45d0, #7c9bff);
+  --data: light-dark(#0b5d63, #4cc1b5);
+  --dev: light-dark(#c2410c, #ff8a57);
+  --accent: var(--ai);
+  --on-ink: light-dark(#ffffff, #0e1013);
+
+  /* Type */
+  --serif: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --fs-display: clamp(2.75rem, 1.9rem + 3.6vw, 4.75rem);
+  --fs-figure: clamp(2.5rem, 1.9rem + 2.5vw, 4rem);
+  --fs-h2: clamp(1.875rem, 1.45rem + 1.8vw, 2.75rem);
+  --fs-h3: clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem);
+  --fs-lead: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --fs-body: clamp(1rem, 0.98rem + 0.1vw, 1.0625rem);
+  --fs-label: 0.8125rem;
+
+  /* Space (4px base) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px; --s10: 128px;
+  --section: clamp(64px, 8vw, 96px);
+  --gutter: max(20px, 4vw, env(safe-area-inset-left, 0px));
+  --max: 1200px;
+
+  --radius-sm: 2px;
+  --radius: 8px;
+  --shadow: 0 12px 32px -12px light-dark(rgba(20, 22, 26, .25), rgba(0, 0, 0, .6));
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dur: 200ms;
+}
+
+:root[data-role="ai"] { --accent: var(--ai); }
+:root[data-role="data"] { --accent: var(--data); }
+:root[data-role="dev"] { --accent: var(--dev); }
+
+*, *::before, *::after { box-sizing: border-box; }
+* { min-width: 0; }
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 var(--fs-body)/1.65 var(--sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img, svg { display: block; max-width: 100%; height: auto; }
+
+h1, h2, h3 { margin: 0; font-weight: 500; text-wrap: balance; }
+h1, h2 { font-family: var(--serif); letter-spacing: -0.02em; line-height: 1.05; }
+h2 { font-size: var(--fs-h2); }
+h3 { font-family: var(--sans); font-weight: 600; font-size: var(--fs-h3); line-height: 1.25; letter-spacing: -0.01em; }
+p { margin: 0; text-wrap: pretty; }
+ul, ol { margin: 0; padding: 0; }
+
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+::selection { background: var(--accent); color: var(--on-ink); }
+
+.wrap { width: min(100% - 2 * var(--gutter), var(--max)); margin-inline: auto; }
+
+.label {
+  font: 500 var(--fs-label)/1.4 var(--mono);
+  color: var(--muted);
+}
+
+.section { padding-block: var(--section); border-top: 1px solid var(--rule); }
+.section-head { display: grid; gap: var(--s3); margin-bottom: var(--s7); max-width: 46rem; }
+.section-head p { color: var(--muted); font-size: var(--fs-lead); }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.skip {
+  position: absolute; left: var(--s4); top: -100px; z-index: 100;
+  background: var(--ink); color: var(--on-ink); padding: var(--s3) var(--s4);
+  border-radius: var(--radius); text-decoration: none;
+}
+.skip:focus { top: var(--s4); }
+
+/* Role-specific content: everything is in the HTML, the active role shows its variant. */
+:root[data-role="all"] [data-for]:not([data-for~="all"]),
+:root[data-role="ai"] [data-for]:not([data-for~="ai"]),
+:root[data-role="data"] [data-for]:not([data-for~="data"]),
+:root[data-role="dev"] [data-for]:not([data-for~="dev"]) { display: none !important; }
+
+/* Entrance: content is visible by default; script adds .reveal only when motion is allowed. */
+.reveal { opacity: 0; transform: translateY(12px); transition: opacity 500ms var(--ease), transform 500ms var(--ease); }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .reveal { opacity: 1; transform: none; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  .section { border: 0; padding-block: 24px; }
+}

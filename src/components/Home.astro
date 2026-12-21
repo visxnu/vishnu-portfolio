@@ -1,0 +1,26 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Hero from './Hero.astro';
+import ProofStrip from './ProofStrip.astro';
+import Work from './Work.astro';
+import Experience from './Experience.astro';
+import Skills from './Skills.astro';
+import Contact from './Contact.astro';
+import { roles, type View } from '../content/profile';
+
+interface Props { view: View; }
+const { view } = Astro.props;
+const lensData = Object.fromEntries(
+  Object.values(roles).map((r) => [r.id, { label: r.label, metaTitle: r.metaTitle, metaDescription: r.metaDescription, cv: r.cv }]),
+);
+---
+<BaseLayout title={roles[view].metaTitle} description={roles[view].metaDescription} view={view}>
+  <script type="application/json" id="lens-data" set:html={JSON.stringify(lensData)} />
+  <p id="lens-live" class="sr-only" aria-live="polite"></p>
+  <Hero view={view} />
+  <ProofStrip />
+  <Work />
+  <Experience />
+  <Skills />
+  <Contact />
+</BaseLayout>

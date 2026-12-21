@@ -1,0 +1,182 @@
+---
+import Icon from './Icon.astro';
+import { projects, roles, wakeUrls, type View } from '../content/profile';
+
+const views: View[] = ['all', 'ai', 'data', 'dev'];
+const tone = { ai: 'AI', data: 'Data', dev: 'Software' } as const;
+
+const rows = projects.map((p) => {
+  const primary = views.filter((v) => p.order[v] !== undefined && (v !== 'all' || (p.order.all ?? 99) <= 6));
+  const style = views.map((v) => `--o-${v}:${p.order[v] ?? 50 + (p.order.all ?? 0)}`).join(';');
+  return { p, primary: primary.join(' '), style };
+});
+const counts = Object.fromEntries(views.map((v) => [v, rows.filter((r) => r.primary.split(' ').includes(v)).length]));
+---
+<section class="section work" id="work" aria-labelledby="work-title" data-wake={JSON.stringify(wakeUrls)}>
+  <div class="wrap">
+    <div class="section-head" data-reveal>
+      <p class="label">Selected work</p>
+      <h2 id="work-title">Projects, led by their results</h2>
+      <p>Each project is measured: what it achieved comes first, then how it was built.</p>
+    </div>
+
+    <ol class="list" data-work-list>
+      {rows.map(({ p, primary, style }) => (
+        <li class="row" data-primary={primary} style={style} id={`p-${p.slug}`}>
+          <div class="fig">
+            <p class="value">{p.figure.value}</p>
+            <p class="what">{p.figure.label}</p>
+          </div>
+          <div class="body">
+            <p class="tags">
+              {p.roles.map((r) => <span class={`tag ${r}`}>{tone[r]}</span>)}
+            </p>
+            <h3>
+              {p.caseStudy ? <a href={`/work/${p.slug}`}>{p.name}</a> : p.name}
+            </h3>
+            <p class="tagline">{p.tagline}</p>
+            <p class="summary">{p.summary}</p>
+            <ul class="stack" aria-label="Built with">
+              {p.stack.map((s) => <li>{s}</li>)}
+            </ul>
+          </div>
+          <div class="links">
+            {p.caseStudy && (
+              <a class="link strong" href={`/work/${p.slug}`}>
+                Case study <Icon name="arrowRight" size={18} />
+              </a>
+            )}
+            {p.demo && (
+              <a class="link" href={p.demo.href} target="_blank" rel="noopener">
+                {p.demo.label} <Icon name="arrowUpRight" size={18} />
+                <span class="sr-only">(opens in a new tab)</span>
+              </a>
+            )}
+            {p.repo && (
+              <a class="link" href={p.repo} target="_blank" rel="noopener">
+                Code <Icon name="arrowUpRight" size={18} />
+                <span class="sr-only">(GitHub, opens in a new tab)</span>
+              </a>
+            )}
+            {p.demo && <p class="note">Free hosting: the first load can take up to a minute.</p>}
+            {!p.repo && <p class="note">Code not public yet.</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <div class="more">
+      <button type="button" class="toggle" aria-expanded="false" data-work-toggle>
+        {views.map((v) => (
+          <span data-for={v}>
+            <span data-when="closed">Show all {projects.length} projects</span>
+            <span data-when="open" hidden>Show the {counts[v]} most relevant to {v === 'all' ? 'all roles' : roles[v].label}</span>
+          </span>
+        ))}
+      </button>
+    </div>
+  </div>
+</section>
+
+<style>
+  .list { list-style: none; display: flex; flex-direction: column; border-top: 1px solid var(--ink); }
+  .row {
+    display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) minmax(0, 2.4fr);
+    gap: var(--s6); padding-block: var(--s7); border-bottom: 1px solid var(--rule);
+    view-transition-name: var(--vt);
+  }
+  :global(:root[data-role='all']) .row { order: var(--o-all); }
+  :global(:root[data-role='ai']) .row { order: var(--o-ai); }
+  :global(:root[data-role='data']) .row { order: var(--o-data); }
+  :global(:root[data-role='dev']) .row { order: var(--o-dev); }
+
+  /* Rows outside the current lens stay hidden until "Show all" is pressed. */
+  :global(:root[data-role='all']) .list:not(.all) .row:not([data-primary~='all']),
+  :global(:root[data-role='ai']) .list:not(.all) .row:not([data-primary~='ai']),
+  :global(:root[data-role='data']) .list:not(.all) .row:not([data-primary~='data']),
+  :global(:root[data-role='dev']) .list:not(.all) .row:not([data-primary~='dev']) { display: none; }
+
+  .value {
+    font: 500 var(--fs-figure)/1 var(--mono); letter-spacing: -0.04em; color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .fig { display: grid; gap: var(--s3); align-content: start; }
+  .fig .what { color: var(--muted); max-width: 30ch; font-size: 0.9375rem; line-height: 1.5; }
+
+  .body { display: grid; gap: var(--s2); align-content: start; }
+  .tags { display: flex; gap: var(--s2); }
+  .tag {
+    font: 500 0.75rem/1 var(--mono); padding: 5px 8px; border-radius: var(--radius-sm);
+    border: 1px solid currentColor;
+  }
+  .tag.ai { color: var(--ai); } .tag.data { color: var(--data); } .tag.dev { color: var(--dev); }
+  h3 { margin-top: var(--s2); }
+  h3 a { text-decoration: none; }
+  h3 a:hover { text-decoration: underline; }
+  .tagline { color: var(--muted); font-weight: 500; }
+  .summary { max-width: 62ch; margin-top: var(--s2); }
+  .stack { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-top: var(--s3); }
+  .stack li { font: 400 0.8125rem/1.4 var(--mono); color: var(--muted); }
+  .stack li + li::before { content: '/'; margin-right: var(--s3); color: var(--rule); }
+
+  .links { display: grid; gap: var(--s2); align-content: start; justify-items: start; }
+  .link {
+    display: inline-flex; align-items: center; gap: var(--s1); min-height: 32px;
+    font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule);
+    transition: text-decoration-color var(--dur), color var(--dur);
+  }
+  .link:hover { text-decoration-color: currentColor; }
+  .link.strong { font-weight: 600; }
+  .link :global(svg) { transition: transform var(--dur) var(--ease); }
+  .link:hover :global(svg) { transform: translate(2px, -1px); }
+  .note { font-size: 0.8125rem; color: var(--muted); line-height: 1.45; margin-top: var(--s1); }
+
+  .more { display: flex; justify-content: center; margin-top: var(--s7); }
+  .toggle {
+    min-height: 48px; padding-inline: var(--s5); border-radius: var(--radius);
+    border: 1px solid var(--ink); background: transparent; color: var(--ink);
+    font: 600 1rem/1 var(--sans); cursor: pointer;
+    transition: border-color var(--dur), color var(--dur);
+  }
+  .toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+  @media (max-width: 980px) {
+    .row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+    .links { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); align-items: center; }
+    .note { flex-basis: 100%; }
+  }
+  @media (max-width: 640px) {
+    .row { grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding-block: var(--s6); }
+    .links { grid-column: auto; }
+    .fig .what { max-width: none; }
+  }
+</style>
+
+<script>
+  const list = document.querySelector<HTMLElement>('[data-work-list]');
+  const btn = document.querySelector<HTMLButtonElement>('[data-work-toggle]');
+
+  const set = (open: boolean) => {
+    if (!list || !btn) return;
+    list.classList.toggle('all', open);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.querySelectorAll<HTMLElement>('[data-when]').forEach((s) => (s.hidden = (s.dataset.when === 'open') !== open));
+  };
+  btn?.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('lens:change', () => set(false));
+
+  // Give each row a view-transition name so the lens can animate the re-order.
+  list?.querySelectorAll<HTMLElement>('.row').forEach((r) => r.style.setProperty('--vt', r.id));
+
+  // Wake the free-tier demos in the background once the work list is on screen.
+  const section = document.getElementById('work');
+  const urls: string[] = JSON.parse(section?.dataset.wake || '[]');
+  if (section && urls.length && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      urls.forEach((u) => fetch(u, { mode: 'no-cors', cache: 'no-store' }).catch(() => {}));
+    });
+    io.observe(section);
+  }
+</script>

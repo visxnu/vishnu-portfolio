@@ -1,0 +1,240 @@
+---
+import Icon from './Icon.astro';
+import { site } from '../content/profile';
+const formKey = import.meta.env.PUBLIC_WEB3FORMS_KEY || '';
+---
+<section class="section contact" id="contact" aria-labelledby="contact-title">
+  <div class="wrap grid">
+    <div class="intro" data-reveal>
+      <p class="label">Contact</p>
+      <h2 id="contact-title">Hiring for AI, data or software? Let’s talk.</h2>
+      <p class="lead">
+        I’m in {site.location}, {site.locationNote.toLowerCase()}, and can start immediately.
+        {site.visa}.
+      </p>
+
+      <ul class="channels">
+        <li>
+          <span class="ch-label label">Email</span>
+          <span class="ch-row">
+            <a href={`mailto:${site.email}`}>{site.email}</a>
+            <button type="button" class="copy" data-copy={site.email} aria-label="Copy email address">
+              <Icon name="copy" size={18} class="i-copy" />
+              <Icon name="check" size={18} class="i-check" />
+            </button>
+            <span class="copied" role="status" aria-live="polite"></span>
+          </span>
+        </li>
+        <li>
+          <span class="ch-label label">Phone</span>
+          <span class="ch-row">
+            <a href={site.phoneHref}>{site.phone}</a>
+            <a class="wa" href={site.whatsapp} target="_blank" rel="noopener">
+              <Icon name="whatsapp" size={18} /> WhatsApp
+            </a>
+          </span>
+        </li>
+        <li>
+          <span class="ch-label label">Profiles</span>
+          <span class="ch-row">
+            <a href={site.linkedin} target="_blank" rel="noopener"><Icon name="linkedin" size={18} /> LinkedIn</a>
+            <a href={site.github} target="_blank" rel="noopener"><Icon name="github" size={18} /> GitHub</a>
+          </span>
+        </li>
+      </ul>
+    </div>
+
+    <form class="form" data-contact-form data-key={formKey} data-to={site.email} novalidate>
+      <h3 class="form-title">Send a message</h3>
+      <div class="field">
+        <label for="cf-name">Your name</label>
+        <input id="cf-name" name="name" type="text" autocomplete="name" required maxlength="100" aria-describedby="cf-name-err" />
+        <p class="err" id="cf-name-err"></p>
+      </div>
+      <div class="field">
+        <label for="cf-email">Work email</label>
+        <input id="cf-email" name="email" type="email" autocomplete="email" required maxlength="200" aria-describedby="cf-email-err" />
+        <p class="err" id="cf-email-err"></p>
+      </div>
+      <div class="field">
+        <label for="cf-company">Company <span class="opt">(optional)</span></label>
+        <input id="cf-company" name="company" type="text" autocomplete="organization" maxlength="120" />
+      </div>
+      <div class="field">
+        <label for="cf-message">Message</label>
+        <textarea id="cf-message" name="message" rows="5" required minlength="10" maxlength="4000" aria-describedby="cf-message-err" placeholder="The role, the team, and how to reach you"></textarea>
+        <p class="err" id="cf-message-err"></p>
+      </div>
+      <input type="checkbox" name="botcheck" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+
+      <button class="submit" type="submit">
+        <span data-label>Send message</span>
+        <Icon name="send" size={18} />
+      </button>
+      <p class="result" role="status" aria-live="polite" data-result></p>
+      {!formKey && <p class="fineprint">Sending opens your email app with the message filled in.</p>}
+    </form>
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(32px, 6vw, 96px); }
+  .intro { display: grid; gap: var(--s4); align-content: start; }
+  .intro h2 { font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem); max-width: 14ch; }
+  .lead { color: var(--muted); font-size: var(--fs-lead); max-width: 48ch; }
+
+  .channels { list-style: none; margin-top: var(--s5); border-top: 1px solid var(--ink); }
+  .channels li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--s4); padding-block: var(--s4); border-bottom: 1px solid var(--rule); align-items: center; }
+  .ch-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }
+  .ch-row a { display: inline-flex; align-items: center; gap: var(--s2); font-weight: 500; min-height: 44px; overflow-wrap: anywhere; }
+  .copy {
+    display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius);
+    border: 1px solid var(--rule); background: var(--bg); color: var(--ink); cursor: pointer;
+    margin-left: calc(-1 * var(--s3));
+  }
+  .copy:hover { border-color: var(--accent); color: var(--accent); }
+  .copy :global(.i-check) { display: none; }
+  .copy.done :global(.i-copy) { display: none; }
+  .copy.done :global(.i-check) { display: block; color: #16a34a; }
+  .copied { font-size: 0.875rem; color: var(--muted); }
+
+  .form {
+    display: grid; gap: var(--s4); align-content: start; padding: clamp(20px, 3vw, 32px);
+    background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
+  }
+  .form-title { font: 500 var(--fs-h3)/1.2 var(--serif); }
+  .field { display: grid; gap: var(--s2); }
+  label { font-weight: 500; font-size: 0.9375rem; }
+  .opt { color: var(--muted); font-weight: 400; }
+  input, textarea {
+    width: 100%; font: 400 1rem/1.5 var(--sans); color: var(--ink);
+    background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius);
+    padding: 12px 14px; min-height: 48px; transition: border-color var(--dur);
+  }
+  textarea { resize: vertical; min-height: 132px; }
+  input:hover, textarea:hover { border-color: var(--muted); }
+  input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  [aria-invalid='true'] { border-color: #c0262d; }
+  .err { color: light-dark(#b42318, #ff8f87); font-size: 0.875rem; min-height: 0; }
+  .err:empty { display: none; }
+  .hp { position: absolute; left: -9999px; opacity: 0; }
+
+  .submit {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+    min-height: 48px; border-radius: var(--radius); border: 1px solid var(--ink);
+    background: var(--ink); color: var(--on-ink); font: 600 1rem/1 var(--sans); cursor: pointer;
+    transition: background var(--dur), border-color var(--dur), transform 80ms;
+  }
+  .submit:hover { background: var(--accent); border-color: var(--accent); }
+  .submit:active { transform: translateY(1px); }
+  .submit:disabled { opacity: .5; cursor: progress; }
+  .result { font-weight: 500; }
+  .result:empty { display: none; }
+  .result.ok { color: light-dark(#15803d, #4ade80); }
+  .result.bad { color: light-dark(#b42318, #ff8f87); }
+  .fineprint { font-size: 0.8125rem; color: var(--muted); }
+
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 420px) { .channels li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+</style>
+
+<script>
+  // Copy email
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const status = b.parentElement?.querySelector('.copied');
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy || '');
+        b.classList.add('done');
+        if (status) status.textContent = 'Copied';
+      } catch {
+        if (status) status.textContent = 'Press Ctrl+C to copy';
+        const a = b.parentElement?.querySelector('a');
+        if (a) getSelection()?.selectAllChildren(a);
+      }
+      setTimeout(() => { b.classList.remove('done'); if (status) status.textContent = ''; }, 2200);
+    });
+  });
+
+  // Contact form
+  const form = document.querySelector<HTMLFormElement>('[data-contact-form]');
+  if (form) {
+    const result = form.querySelector<HTMLElement>('[data-result]')!;
+    const btn = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const label = btn.querySelector<HTMLElement>('[data-label]')!;
+    const fields = {
+      name: form.querySelector<HTMLInputElement>('#cf-name')!,
+      email: form.querySelector<HTMLInputElement>('#cf-email')!,
+      message: form.querySelector<HTMLTextAreaElement>('#cf-message')!,
+    };
+    const messages: Record<string, (v: string) => string> = {
+      name: (v) => (v.trim() ? '' : 'Please enter your name.'),
+      email: (v) => (!v.trim() ? 'Please enter your email.' : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'That email address doesn’t look right. Please check it.'),
+      message: (v) => (v.trim().length >= 10 ? '' : 'Please write at least a short message (10 characters).'),
+    };
+    const check = (key: keyof typeof fields) => {
+      const el = fields[key];
+      const msg = messages[key](el.value);
+      el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+      document.getElementById(`${el.id}-err`)!.textContent = msg;
+      return !msg;
+    };
+    (Object.keys(fields) as (keyof typeof fields)[]).forEach((k) => {
+      fields[k].addEventListener('blur', () => fields[k].value && check(k));
+      fields[k].addEventListener('input', () => fields[k].getAttribute('aria-invalid') === 'true' && check(k));
+    });
+
+    const setResult = (text: string, ok: boolean) => {
+      result.textContent = text;
+      result.className = `result ${ok ? 'ok' : 'bad'}`;
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      result.textContent = '';
+      const valid = (Object.keys(fields) as (keyof typeof fields)[]).map(check);
+      if (valid.includes(false)) {
+        const first = (Object.keys(fields) as (keyof typeof fields)[]).find((_, i) => !valid[i])!;
+        fields[first].focus();
+        return;
+      }
+      const data = new FormData(form);
+      if (data.get('botcheck')) return; // spam bot filled the hidden field
+
+      const key = form.dataset.key;
+      const name = String(data.get('name')).trim();
+      const company = String(data.get('company') || '').trim();
+      const subject = `Portfolio enquiry from ${name}${company ? `, ${company}` : ''}`;
+
+      if (!key) {
+        const body = `${data.get('message')}\n\n${name}${company ? `, ${company}` : ''}\n${data.get('email')}`;
+        location.href = `mailto:${form.dataset.to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        setResult('Your email app should now be open with the message ready to send.', true);
+        return;
+      }
+
+      btn.disabled = true;
+      label.textContent = 'Sending…';
+      try {
+        data.append('access_key', key);
+        data.append('subject', subject);
+        data.append('from_name', 'Portfolio website');
+        const res = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: data,
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json.success === false) throw new Error(json.message || res.statusText);
+        form.reset();
+        Object.values(fields).forEach((f) => f.removeAttribute('aria-invalid'));
+        setResult('Thank you. Your message has been sent, and I’ll get back to you soon.', true);
+      } catch {
+        setResult(`Sorry, the message could not be sent. Please email me directly at ${form.dataset.to}.`, false);
+      } finally {
+        btn.disabled = false;
+        label.textContent = 'Send message';
+      }
+    });
+  }
+</script>

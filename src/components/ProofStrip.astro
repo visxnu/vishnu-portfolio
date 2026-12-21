@@ -1,0 +1,85 @@
+---
+import { proof, roles } from '../content/profile';
+const groups = Object.values(roles).map((r) => ({ id: r.id, figures: proof[r.id] }));
+---
+<section class="proof" aria-label="Key results">
+  <div class="wrap">
+    {groups.map((g) => (
+      <dl class="row" data-for={g.id}>
+        {g.figures.map((f) => (
+          <div class="cell">
+            <dt class="sr-only">{f.label}</dt>
+            <dd class="value" data-count={f.value}>{f.value}</dd>
+            <dd class="what">{f.label}</dd>
+          </div>
+        ))}
+      </dl>
+    ))}
+  </div>
+</section>
+
+<style>
+  .proof { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--surface); }
+  .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+  .cell {
+    display: grid; gap: var(--s2); align-content: start;
+    padding: var(--s6) var(--s5) var(--s6) 0;
+  }
+  .cell + .cell { padding-left: var(--s5); border-left: 1px solid var(--rule); }
+  dd { margin: 0; }
+  .value {
+    font: 500 var(--fs-figure)/1 var(--mono); letter-spacing: -0.04em; color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .what { color: var(--muted); font-size: 0.9375rem; line-height: 1.45; max-width: 28ch; }
+
+  @media (max-width: 900px) {
+    .row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .row .cell:nth-child(odd) { border-left: 0; padding-left: 0; }
+    .row .cell:nth-child(n + 3) { border-top: 1px solid var(--rule); }
+  }
+  @media (max-width: 420px) {
+    .cell { padding: var(--s5) var(--s3) var(--s5) 0; }
+    .row .cell:nth-child(even) { padding-left: var(--s3); }
+    .what { font-size: 0.875rem; }
+  }
+</style>
+
+<script>
+  // Count numbers up once when they first come into view. Text stays correct without JS.
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const done = new WeakSet<Element>();
+
+  function run(el: HTMLElement) {
+    if (done.has(el) || reduce) return;
+    done.add(el);
+    const text = el.dataset.count || '';
+    const m = text.match(/^([^\d]*)([\d.]+)(.*)$/);
+    if (!m) return;
+    const [, pre, num, post] = m;
+    const target = parseFloat(num);
+    const decimals = (num.split('.')[1] || '').length;
+    const t0 = performance.now();
+    const dur = 800;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / dur);
+      const eased = 1 - (1 - k) ** 3;
+      el.textContent = pre + (target * eased).toFixed(decimals) + post;
+      if (k < 1) requestAnimationFrame(step);
+      else el.textContent = text;
+    };
+    requestAnimationFrame(step);
+  }
+
+  const visible = (el: Element) => (el as HTMLElement).offsetParent !== null;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting && visible(e.target)) run(e.target as HTMLElement);
+  }, { threshold: 0.4 });
+  document.querySelectorAll('[data-count]').forEach((el) => io.observe(el));
+  document.addEventListener('lens:change', () => {
+    requestAnimationFrame(() => document.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (visible(el) && r.top < innerHeight && r.bottom > 0) run(el);
+    }));
+  });
+</script>

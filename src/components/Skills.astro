@@ -1,0 +1,61 @@
+---
+import { skills, type View } from '../content/profile';
+
+const views: View[] = ['ai', 'data', 'dev'];
+const rows = skills.map((g, i) => {
+  // In a role view, groups for that role move to the top; others keep their order.
+  const style = ['all', ...views].map((v) => `--o-${v}:${v === 'all' || g.roles.includes(v as never) ? i : 20 + i}`).join(';');
+  return { g, style, on: g.roles.join(' ') };
+});
+---
+<section class="section" id="skills" aria-labelledby="skills-title">
+  <div class="wrap">
+    <div class="section-head" data-reveal>
+      <p class="label">Skills</p>
+      <h2 id="skills-title">Tools I use to ship</h2>
+      <p>Grouped by what they are for. In a role view, the groups for that role come first.</p>
+    </div>
+
+    <div class="groups">
+      {rows.map(({ g, style, on }) => (
+        <div class="group" style={style} data-on={on}>
+          <h3>{g.name}</h3>
+          <ul>
+            {g.items.map((s) => <li>{s}</li>)}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .groups { display: flex; flex-direction: column; border-top: 1px solid var(--ink); }
+  .group {
+    display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: var(--s6);
+    padding-block: var(--s5); border-bottom: 1px solid var(--rule); order: var(--o-all);
+  }
+  :global(:root[data-role='ai']) .group { order: var(--o-ai); }
+  :global(:root[data-role='data']) .group { order: var(--o-data); }
+  :global(:root[data-role='dev']) .group { order: var(--o-dev); }
+
+  :global(:root[data-role='ai']) .group:not([data-on~='ai']),
+  :global(:root[data-role='data']) .group:not([data-on~='data']),
+  :global(:root[data-role='dev']) .group:not([data-on~='dev']) { opacity: .55; }
+
+  h3 { font-size: 1rem; padding-top: 6px; }
+  :global(:root:not([data-role='all'])) .group h3 { color: var(--ink); }
+  ul { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s2); }
+  li {
+    padding: 6px 12px; border: 1px solid var(--rule); border-radius: var(--radius-sm);
+    font-size: 0.9375rem; background: var(--bg);
+  }
+  :global(:root[data-role='ai']) .group[data-on~='ai'] li,
+  :global(:root[data-role='data']) .group[data-on~='data'] li,
+  :global(:root[data-role='dev']) .group[data-on~='dev'] li { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
+
+  @media (max-width: 720px) {
+    .group { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+    h3 { padding-top: 0; }
+  }
+</style>

@@ -1,0 +1,10 @@
+---
+import Home from '../components/Home.astro';
+import { ROLES, type Role } from '../content/profile';
+
+export function getStaticPaths() {
+  return ROLES.map((role) => ({ params: { role } }));
+}
+const role = Astro.params.role as Role;
+---
+<Home view={role} />
