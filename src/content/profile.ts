@@ -24,6 +24,8 @@ export const site = {
   visa: 'Visit visa, valid until 28 Jan 2027',
   visaShort: 'Visit visa to Jan 2027',
   languages: ['English', 'Malayalam', 'Hindi'],
+  /** Web3Forms access key for the contact form. Public by design: it can only send to Vishnu's own inbox. */
+  web3formsKey: '12259037-8cf8-4d6d-b53b-5fa521de5a79',
 };
 
 export interface RoleInfo {
