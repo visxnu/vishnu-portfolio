@@ -72,15 +72,16 @@ Copy `.env.example` to `.env` for local use, and set the same values in the host
 | `SITE_URL` | Yes, once you know the final address | Used for canonical links, sitemap and share previews. Defaults to `https://vishnu-portfolio.pages.dev`. |
 | `PUBLIC_WEB3FORMS_KEY` | Optional | Sends contact-form messages to your inbox through [Web3Forms](https://web3forms.com) (free). Without it, the form opens the visitor’s email app with the message filled in. The key is designed to be public. |
 
-## Deploy to Cloudflare Pages (free)
+## Deploy to Cloudflare (free)
 
-1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) (a free account is enough).
-2. Go to **Workers & Pages → Create → Pages → Connect to Git**, and choose `visxnu/vishnu-portfolio`.
-3. Build settings: framework preset **Astro**, build command `npm run build`, output directory `dist`.
-4. Under **Environment variables**, add `NODE_VERSION` = `22`, `SITE_URL` = your Pages address (for example `https://vishnu-portfolio.pages.dev`), and optionally `PUBLIC_WEB3FORMS_KEY`.
-5. Save and deploy. Every push to `main` redeploys; every other branch gets a preview link.
+The repo includes `wrangler.jsonc`, which serves the built `dist/` folder as static assets on Cloudflare Workers. No server code runs.
 
-If the project name `vishnu-portfolio` is taken on Cloudflare, Pages gives you a different `*.pages.dev` address: put that address in `SITE_URL` and redeploy.
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to **Workers & Pages → Create → Import a repository**, and choose `visxnu/vishnu-portfolio`.
+2. Build command: `npm run build`. Deploy command: `npx wrangler deploy`.
+3. Under **Settings → Build → Variables and secrets**, add `SITE_URL` = your site address (for example `https://vishnu-portfolio.<your-subdomain>.workers.dev`), and optionally `PUBLIC_WEB3FORMS_KEY`. Then redeploy.
+4. Every push to `main` redeploys automatically.
+
+Cloudflare Pages also works: framework preset **Astro**, build command `npm run build`, output directory `dist`.
 
 ### Contact form setup (2 minutes)
 

@@ -224,7 +224,7 @@ const formKey = import.meta.env.PUBLIC_WEB3FORMS_KEY || '';
           headers: { Accept: 'application/json' },
           body: data,
         });
-        const json = await res.json().catch(() => ({}));
+        const json: { success?: boolean; message?: string } = await res.json().catch(() => ({}));
         if (!res.ok || json.success === false) throw new Error(json.message || res.statusText);
         form.reset();
         Object.values(fields).forEach((f) => f.removeAttribute('aria-invalid'));
