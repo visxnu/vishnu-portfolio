@@ -27,7 +27,7 @@ const items = Object.values(roles).map((r) => ({
   .track {
     list-style: none; display: inline-flex; gap: 2px; padding: 3px; width: max-content; max-width: 100%;
     border: 1px solid var(--rule); border-radius: 999px; background: var(--surface);
-    overflow-x: auto; scrollbar-width: none;
+    overflow-x: auto; scrollbar-width: none; position: relative; scroll-behavior: smooth;
   }
   .track::-webkit-scrollbar { display: none; }
   li { flex: none; }

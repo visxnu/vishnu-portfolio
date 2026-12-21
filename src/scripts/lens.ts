@@ -28,7 +28,16 @@ function apply(view: View, d: LensData, announce = true) {
     const live = document.getElementById('lens-live');
     if (live) live.textContent = `Showing the ${r.label === 'Overall' ? 'overall' : r.label} view`;
   }
+  revealActive();
   document.dispatchEvent(new CustomEvent('lens:change', { detail: view }));
+}
+
+/** Keep the active lens option visible when the track scrolls sideways on small screens. */
+function revealActive() {
+  const a = document.querySelector<HTMLElement>('[data-lens][aria-current="page"]');
+  const track = a?.closest<HTMLElement>('ul');
+  if (!a || !track || track.scrollWidth <= track.clientWidth) return;
+  track.scrollLeft = a.offsetLeft - (track.clientWidth - a.offsetWidth) / 2;
 }
 
 function withTransition(fn: () => void) {
@@ -41,6 +50,7 @@ function withTransition(fn: () => void) {
 export function initLens() {
   if (ready) return;
   ready = true;
+  revealActive();
   const d = data();
   if (!d) return;
 
