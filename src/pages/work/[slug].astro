@@ -3,6 +3,10 @@ import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Icon from '../../components/Icon.astro';
 import { projects, site } from '../../content/profile';
+import FraudDemo from '../../components/demos/FraudDemo.astro';
+import GuardrailDemo from '../../components/demos/GuardrailDemo.astro';
+import RetrievalDemo from '../../components/demos/RetrievalDemo.astro';
+import DiscountDemo from '../../components/demos/DiscountDemo.astro';
 
 export async function getStaticPaths() {
   const entries = await getCollection('work');
@@ -20,6 +24,8 @@ const project = projects.find((p) => p.slug === entry.data.project)!;
 const nextProject = projects.find((p) => p.slug === next.data.project)!;
 const tone = { ai: 'AI', data: 'Data', dev: 'Software' } as const;
 const view = project.roles.length === 1 ? project.roles[0] : 'all';
+const demos = { fraudshield: FraudDemo, shopassist: GuardrailDemo, documind: RetrievalDemo, 'ecommerce-analytics': DiscountDemo } as Record<string, typeof FraudDemo>;
+const Demo = demos[entry.id];
 ---
 <BaseLayout title={`${project.name} case study · ${site.shortName}`} description={entry.data.description} type="article" view={view}>
   <article>
@@ -68,6 +74,8 @@ const view = project.roles.length === 1 ? project.roles[0] : 'all';
         ))}
       </ol>
     </section>
+
+    {Demo && <Demo />}
 
     <div class="wrap">
       <div class="prose">

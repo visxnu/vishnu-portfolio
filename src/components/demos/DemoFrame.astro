@@ -1,0 +1,73 @@
+---
+/** Shared frame for case-study demos: figure label, title, an honest disclaimer, and common control styles. */
+interface Props { title: string; intro: string; note: string; }
+const { title, intro, note } = Astro.props;
+---
+<section class="wrap demo-sec" aria-labelledby="demo-title" data-demo>
+  <p class="label fig">Fig. 2 · Try it</p>
+  <div class="demo">
+    <header class="demo-head">
+      <h2 id="demo-title">{title}</h2>
+      <p class="demo-intro">{intro}</p>
+      <p class="demo-note"><span class="pill">Illustrative</span> {note}</p>
+    </header>
+    <div class="demo-body">
+      <slot />
+    </div>
+  </div>
+</section>
+
+<style is:global>
+  .demo-sec { padding-block: var(--s7) 0; }
+  .demo-sec .fig { margin-bottom: var(--s4); }
+  .demo { border: 1px solid var(--ink); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
+  .demo-head { display: grid; gap: var(--s3); padding: var(--s6) var(--s6) var(--s5); border-bottom: 1px solid var(--rule); background: var(--surface); }
+  .demo-head h2 { font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem); max-width: 30ch; }
+  .demo-intro { color: var(--muted); max-width: 64ch; }
+  .demo-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); font-size: 0.875rem; color: var(--muted); max-width: 72ch; }
+  .demo-note .pill {
+    font: 500 0.6875rem/1 var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 4px 6px; border: 1px solid currentColor; border-radius: var(--radius-sm); color: var(--ink);
+  }
+  .demo-body { padding: var(--s6); display: grid; gap: var(--s6); }
+
+  /* Shared controls */
+  .demo .ctl { display: grid; gap: var(--s2); }
+  .demo .ctl-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
+  .demo .ctl label, .demo .ctl .ctl-name { font-weight: 600; }
+  .demo .ctl-val { font: 500 1rem/1 var(--mono); color: var(--accent); }
+  .demo input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer; background: transparent; }
+  .demo .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .demo .chip {
+    min-height: 44px; padding: var(--s2) var(--s4); border: 1px solid var(--rule); border-radius: var(--radius);
+    background: var(--bg); color: var(--ink); font: 500 0.9375rem/1.3 var(--sans); text-align: left; cursor: pointer;
+    transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+  }
+  .demo .chip:hover { border-color: var(--ink); }
+  .demo .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
+  .demo .btn-ghost {
+    display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s4);
+    border: 1px solid var(--ink); border-radius: var(--radius); background: transparent; color: var(--ink);
+    font: 600 0.9375rem/1 var(--sans); cursor: pointer;
+  }
+  .demo .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .demo textarea, .demo input[type="text"] {
+    width: 100%; padding: var(--s3) var(--s4); border: 1px solid var(--rule); border-radius: var(--radius);
+    background: var(--bg); color: var(--ink); font: 400 1rem/1.5 var(--sans); resize: vertical;
+  }
+  .demo textarea:focus-visible, .demo input[type="text"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .demo .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); border: 1px solid var(--rule); border-radius: var(--radius); }
+  .demo .stat { display: grid; gap: var(--s1); padding: var(--s4); align-content: start; }
+  .demo .stat + .stat { border-left: 1px solid var(--rule); }
+  .demo .stat output, .demo .stat .num { font: 500 clamp(1.5rem, 1.2rem + 1vw, 2rem)/1.1 var(--mono); letter-spacing: -0.03em; }
+  .demo .stat .what { font-size: 0.875rem; color: var(--muted); }
+  .demo .good { color: light-dark(#15803d, #4ade80); }
+  .demo .bad { color: light-dark(#b42318, #ff8f87); }
+  .demo .warn { color: light-dark(#a15c07, #fbbf24); }
+
+  @media (max-width: 640px) {
+    .demo-head, .demo-body { padding: var(--s5) var(--s4); }
+    .demo .stats { grid-template-columns: minmax(0, 1fr); }
+    .demo .stat + .stat { border-left: 0; border-top: 1px solid var(--rule); }
+  }
+</style>
