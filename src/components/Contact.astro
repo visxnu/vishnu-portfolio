@@ -1,7 +1,8 @@
 ---
 import Icon from './Icon.astro';
 import { site } from '../content/profile';
-const formKey = import.meta.env.PUBLIC_WEB3FORMS_KEY || '';
+// An environment variable overrides the key in profile.ts (tests use a dummy key this way).
+const formKey = import.meta.env.PUBLIC_WEB3FORMS_KEY || site.web3formsKey;
 ---
 <section class="section contact" id="contact" aria-labelledby="contact-title">
   <div class="wrap grid">
