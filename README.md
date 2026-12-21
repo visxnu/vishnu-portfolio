@@ -69,7 +69,7 @@ Copy `.env.example` to `.env` for local use, and set the same values in the host
 
 | Variable | Needed | What it does |
 | --- | --- | --- |
-| `SITE_URL` | Yes, once you know the final address | Used for canonical links, sitemap and share previews. Defaults to `https://vishnu-portfolio.vishnuu1690.workers.dev`. |
+| `SITE_URL` | Yes, once you know the final address | Used for canonical links, sitemap and share previews. Defaults to `https://me.visxnu.workers.dev`. |
 | `PUBLIC_WEB3FORMS_KEY` | Optional | Sends contact-form messages to your inbox through [Web3Forms](https://web3forms.com) (free). Without it, the form opens the visitor’s email app with the message filled in. The key is designed to be public. |
 
 ## Deploy to Cloudflare (free)
@@ -78,7 +78,7 @@ The repo includes `wrangler.jsonc`, which serves the built `dist/` folder as sta
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to **Workers & Pages → Create → Import a repository**, and choose `visxnu/vishnu-portfolio`.
 2. Build command: `npm run build`. Deploy command: `npx wrangler deploy`.
-3. Under **Settings → Build → Variables and secrets**, add `SITE_URL` = your site address (for example `https://vishnu-portfolio.<your-subdomain>.workers.dev`), and optionally `PUBLIC_WEB3FORMS_KEY`. Then redeploy.
+3. Under **Settings → Build → Variables and secrets**, add `SITE_URL` = your site address (for example `https://me.visxnu.workers.dev`), and optionally `PUBLIC_WEB3FORMS_KEY`. Then redeploy.
 4. Every push to `main` redeploys automatically.
 
 Cloudflare Pages also works: framework preset **Astro**, build command `npm run build`, output directory `dist`.

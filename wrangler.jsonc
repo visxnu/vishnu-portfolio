@@ -2,7 +2,7 @@
   // Cloudflare Workers deploy: serves the static Astro build from dist/ as assets.
   // Having this file stops `wrangler deploy` from auto-configuring a server adapter.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "vishnu-portfolio",
+  "name": "me",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
