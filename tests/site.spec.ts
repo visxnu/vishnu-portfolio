@@ -109,14 +109,14 @@ test('CV downloads are real PDFs', async ({ request }) => {
   }
 });
 
-test('show all projects reveals all ten and resets on lens change', async ({ page }) => {
+test('show all projects reveals all eleven and resets on lens change', async ({ page }) => {
   await page.goto('/');
   const rows = page.locator('.list .row:visible');
   await expect(rows).toHaveCount(6);
   const toggle = page.locator('[data-work-toggle]');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(11);
   await page.getByRole('link', { name: 'AI Engineer', exact: true }).click();
   await expect(rows).toHaveCount(5);
 });
@@ -187,5 +187,5 @@ test('demo hosts are woken when the work list is on screen', async ({ page }) =>
   await page.route(/onrender\.com/, (r) => { hits.push(r.request().url()); return r.fulfill({ status: 204, body: '' }); });
   await page.goto('/');
   await page.locator('#work').scrollIntoViewIfNeeded();
-  await expect.poll(() => hits.length).toBe(3);
+  await expect.poll(() => hits.length).toBe(4);
 });

@@ -58,7 +58,7 @@ const counts = Object.fromEntries(views.map((v) => [v, rows.filter((r) => r.prim
                 <span class="sr-only">(GitHub, opens in a new tab)</span>
               </a>
             )}
-            {p.demo && <p class="note">Free hosting: the first load can take up to a minute.</p>}
+            {p.demo?.href.includes('onrender.com') && <p class="note">Free hosting: the first load can take up to a minute.</p>}
             {!p.repo && <p class="note">Code not public yet.</p>}
           </div>
         </li>
