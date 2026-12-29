@@ -187,5 +187,5 @@ test('demo hosts are woken when the work list is on screen', async ({ page }) =>
   await page.route(/onrender\.com/, (r) => { hits.push(r.request().url()); return r.fulfill({ status: 204, body: '' }); });
   await page.goto('/');
   await page.locator('#work').scrollIntoViewIfNeeded();
-  await expect.poll(() => hits.length).toBe(2);
+  await expect.poll(() => hits.length).toBe(3);
 });

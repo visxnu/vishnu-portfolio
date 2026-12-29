@@ -11,7 +11,7 @@ export const ROLES: Role[] = ['ai', 'data', 'dev'];
 export const site = {
   name: 'Vishnu V Unnikrishnan',
   shortName: 'Vishnu Unnikrishnan',
-  updated: '2026-12-21',
+  updated: '2026-12-29',
   email: 'vishnuu1690@gmail.com',
   phone: '+971 50 510 6390',
   phoneHref: 'tel:+971505106390',
@@ -214,14 +214,15 @@ export const projects: Project[] = [
   {
     slug: 'linklock',
     name: 'LinkLock',
-    tagline: 'Real-time phishing website detection',
+    tagline: 'Real-time phishing link detection',
     roles: ['ai'],
     order: { all: 6, ai: 4 },
-    figure: { value: '3', label: 'models compared (Random Forest, Logistic Regression, XGBoost) on engineered URL features' },
+    figure: { value: '82%', label: 'of 16K scam links from 2026 caught, with about 2% of normal links flagged by mistake' },
     summary:
-      'Serves real-time predictions through a Flask REST API, integrated with a browser extension that checks links as you browse.',
-    stack: ['Python', 'Scikit-learn', 'XGBoost', 'Pandas', 'Flask'],
+      'Found that the first model relied on https and missed new scams, then retrained it on 330K real links. A Flask REST API and web page explain each warning sign, with a browser extension.',
+    stack: ['Python', 'Scikit-learn', 'NumPy', 'Flask'],
     repo: 'https://github.com/visxnu/LinkLock',
+    demo: { href: 'https://linklock.onrender.com', label: 'Live demo' },
   },
   {
     slug: 'brain-tumor',
